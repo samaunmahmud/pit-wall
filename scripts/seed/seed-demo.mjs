@@ -85,7 +85,7 @@ async function search(jql) {
   do {
     const body = await jira('/rest/api/3/search/jql', {
       method: 'POST',
-      body: JSON.stringify({ jql, fields: ['status', 'labels', 'parent'], maxResults: 100, nextPageToken }),
+      body: JSON.stringify({ jql, fields: ['summary', 'status', 'labels', 'parent'], maxResults: 100, nextPageToken }),
     });
     out.push(...body.issues);
     nextPageToken = body.isLast ? undefined : body.nextPageToken;
