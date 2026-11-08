@@ -1,0 +1,34 @@
+# --- Private project brief (never commit) ---
+samaun.md
+
+# --- Local AI tooling settings (never commit) ---
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# --- Dependencies ---
+node_modules/
+static/*/node_modules/
+
+# --- Build output ---
+static/pit-wall/build/
+dist/
+coverage/
+
+# --- Secrets / env ---
+.env
+.env.*
+!.env.example
+scripts/seed/.state.json
+
+# --- Forge local state ---
+.forge/
+tunnel.log
+
+# --- IDE / OS ---
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+npm-debug.log*

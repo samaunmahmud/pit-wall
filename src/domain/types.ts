@@ -1,0 +1,114 @@
+/**
+ * Core domain types. Pure data — no Forge imports here, so the domain
+ * layer can be unit-tested and shared with the UI.
+ */
+
+export type StatusCategory = 'todo' | 'in_progress' | 'done';
+
+export interface WorkItem {
+  key: string;
+  summary: string;
+  epicKey: string | null;
+  statusCategory: StatusCategory;
+  statusName: string;
+  created: string; // ISO
+  resolved: string | null; // ISO
+  /** When the item entered a blocked state, if currently blocked. */
+  blockedSince: string | null;
+  reopenCount: number;
+  /** Opaque team-member id. Never displayed with rankings. */
+  assigneeId: string | null;
+}
+
+export interface Epic {
+  key: string;
+  summary: string;
+}
+
+/** One "car" on track = one epic, with its live telemetry. */
+export interface CarTelemetry {
+  epicKey: string;
+  name: string;
+  total: number;
+  done: number;
+  inProgress: number;
+  /** 0..1 share of the epic completed. Drives position on track. */
+  progress: number;
+  /** Throughput relative to what's needed to finish on time. 1 = on pace. */
+  pace: number;
+  /** 0..100 — blockers, reopens and scope churn. */
+  tyreWear: number;
+  /** 0..100 — WIP pressure and work concentration (team-level). */
+  engineTemp: number;
+  blockers: number;
+  oldestBlockerDays: number;
+  addedSinceStart: number;
+  state: 'green' | 'amber' | 'red';
+}
+
+export interface ForecastInput {
+  /** Items completed per week, oldest first. */
+  weeklyThroughput: number[];
+  remaining: number;
+  /** Expected new items per week (scope creep). Default 0. */
+  weeklyScopeGrowth?: number;
+  trials?: number;
+  maxWeeks?: number;
+  seed?: number;
+  /** Multiplier on throughput, e.g. 1.2 for +20% capacity. */
+  capacityFactor?: number;
+}
+
+export interface ForecastResult {
+  trials: number;
+  /** Weeks to finish at each percentile. */
+  p50Weeks: number;
+  p85Weeks: number;
+  p95Weeks: number;
+  /** Histogram: weeks -> count of trials finishing in that week. */
+  histogram: Record<number, number>;
+  /** Share of trials that never finished within maxWeeks. */
+  dnfRate: number;
+}
+
+export interface DatedForecast extends ForecastResult {
+  startDate: string;
+  p50Date: string;
+  p85Date: string;
+  p95Date: string;
+  targetDate?: string;
+  /** 0..1 probability of finishing on or before targetDate. */
+  onTimeProbability?: number;
+}
+
+export type RadioPriority = 'info' | 'warning' | 'box';
+
+export interface RadioCall {
+  id: string;
+  priority: RadioPriority;
+  message: string;
+  epicKey?: string;
+  createdAt: string;
+}
+
+export interface RaceState {
+  projectKey: string;
+  generatedAt: string;
+  cars: CarTelemetry[];
+  forecast: DatedForecast;
+  radio: RadioCall[];
+  source: 'live' | 'mock';
+}
+
+export interface StrategyScenario {
+  cutEpics?: string[];
+  capacityChangePct?: number;
+}
+
+export interface StrategyResult {
+  baseline: DatedForecast;
+  scenario: DatedForecast;
+  /** Positive = scenario finishes earlier (P85, in days). */
+  daysSavedP85: number;
+  description: string;
+}

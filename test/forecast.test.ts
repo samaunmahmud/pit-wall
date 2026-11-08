@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { monteCarloForecast, toDatedForecast, weeklyThroughputFrom } from '../src/domain/forecast';
+
+describe('monteCarloForecast', () => {
+  it('finishes immediately when nothing remains', () => {
+    const r = monteCarloForecast({ weeklyThroughput: [3, 4], remaining: 0 });
+    expect(r.p50Weeks).toBe(0);
+    expect(r.dnfRate).toBe(0);
+  });
+
+  it('is exact for constant throughput', () => {
+    const r = monteCarloForecast({ weeklyThroughput: [5, 5, 5], remaining: 20, trials: 500 });
+    expect(r.p50Weeks).toBe(4);
+    expect(r.p95Weeks).toBe(4);
+  });
+
+  it('orders percentiles p50 <= p85 <= p95', () => {
+    const r = monteCarloForecast({ weeklyThroughput: [0, 2, 3, 8, 4, 1, 6], remaining: 60 });
+    expect(r.p50Weeks).toBeLessThanOrEqual(r.p85Weeks);
+    expect(r.p85Weeks).toBeLessThanOrEqual(r.p95Weeks);
+  });
+
+  it('is reproducible with the same seed', () => {
+    const input = { weeklyThroughput: [1, 4, 7, 2], remaining: 40, seed: 99 };
+    expect(monteCarloForecast(input)).toEqual(monteCarloForecast(input));
+  });
+
+  it('never finishes with zero throughput history', () => {
+    const r = monteCarloForecast({ weeklyThroughput: [0, 0, 0], remaining: 10, trials: 100, maxWeeks: 20 });
+    expect(r.dnfRate).toBe(1);
+  });
+
+  it('extra capacity finishes sooner, scope growth finishes later', () => {
+    const base = { weeklyThroughput: [3, 5, 4, 6, 2], remaining: 50 };
+    const a = monteCarloForecast(base);
+    expect(monteCarloForecast({ ...base, capacityFactor: 1.5 }).p85Weeks).toBeLessThan(a.p85Weeks);
+    expect(monteCarloForecast({ ...base, weeklyScopeGrowth: 2 }).p85Weeks).toBeGreaterThan(a.p85Weeks);
+  });
+});
+
+describe('toDatedForecast', () => {
+  it('computes dates and on-time probability', () => {
+    const r = monteCarloForecast({ weeklyThroughput: [5], remaining: 20, trials: 100 });
+    const d = toDatedForecast(r, '2026-11-02', '2026-12-31');
+    expect(d.p50Date).toBe('2026-11-30');
+    expect(d.onTimeProbability).toBe(1);
+    expect(toDatedForecast(r, '2026-11-02', '2026-11-20').onTimeProbability).toBe(0);
+  });
+});
+
+describe('weeklyThroughputFrom', () => {
+  it('buckets resolutions into weeks, oldest first', () => {
+    const now = new Date('2026-11-08T12:00:00Z');
+    const counts = weeklyThroughputFrom(
+      ['2026-11-07T00:00:00Z', '2026-11-06T00:00:00Z', '2026-10-30T00:00:00Z', '2026-01-01T00:00:00Z'],
+      3,
+      now,
+    );
+    expect(counts).toEqual([0, 1, 2]);
+  });
+});

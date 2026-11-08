@@ -1,0 +1,127 @@
+import type { DatedForecast, ForecastInput, ForecastResult } from './types';
+
+/** Small, fast, seedable PRNG (mulberry32) so forecasts are reproducible in tests and demos. */
+export function createRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Rounds x up or down at random in proportion to its fractional part, so averages are preserved. */
+function stochasticRound(x: number, rng: () => number): number {
+  const floor = Math.floor(x);
+  return floor + (rng() < x - floor ? 1 : 0);
+}
+
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return Number.NaN;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1));
+  return sorted[idx]!;
+}
+
+/**
+ * Monte Carlo throughput forecast.
+ *
+ * Each trial replays the future week by week, sampling a historical week's
+ * throughput (with replacement) and adding expected scope growth, until the
+ * remaining work hits zero. The distribution of "weeks to finish" across
+ * trials gives honest P50/P85/P95 answers instead of a single fake date.
+ */
+export function monteCarloForecast(input: ForecastInput): ForecastResult {
+  const trials = input.trials ?? 10_000;
+  const maxWeeks = input.maxWeeks ?? 104;
+  const growth = Math.max(0, input.weeklyScopeGrowth ?? 0);
+  const capacity = Math.max(0, input.capacityFactor ?? 1);
+  const samples = input.weeklyThroughput.filter((n) => Number.isFinite(n) && n >= 0);
+  const rng = createRng(input.seed ?? 42);
+
+  const histogram: Record<number, number> = {};
+  const outcomes: number[] = [];
+  let dnf = 0;
+
+  if (input.remaining <= 0) {
+    return { trials, p50Weeks: 0, p85Weeks: 0, p95Weeks: 0, histogram: { 0: trials }, dnfRate: 0 };
+  }
+
+  const canProgress = capacity > 0 && samples.some((s) => s > 0);
+
+  for (let i = 0; i < trials; i++) {
+    let remaining = input.remaining;
+    let week = 0;
+    if (canProgress && samples.length > 0) {
+      while (remaining > 0 && week < maxWeeks) {
+        week++;
+        const sampled = samples[Math.floor(rng() * samples.length)]!;
+        remaining -= stochasticRound(sampled * capacity, rng);
+        if (remaining > 0) remaining += stochasticRound(growth, rng);
+      }
+    }
+    if (remaining > 0) {
+      dnf++;
+      outcomes.push(maxWeeks + 1);
+    } else {
+      outcomes.push(week);
+      histogram[week] = (histogram[week] ?? 0) + 1;
+    }
+  }
+
+  outcomes.sort((a, b) => a - b);
+  return {
+    trials,
+    p50Weeks: percentile(outcomes, 0.5),
+    p85Weeks: percentile(outcomes, 0.85),
+    p95Weeks: percentile(outcomes, 0.95),
+    histogram,
+    dnfRate: dnf / trials,
+  };
+}
+
+const DAY_MS = 86_400_000;
+
+export function addDays(iso: string, days: number): string {
+  return new Date(new Date(iso).getTime() + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Converts a weeks-based forecast into calendar dates and an on-time probability. */
+export function toDatedForecast(
+  result: ForecastResult,
+  startDate: string,
+  targetDate?: string,
+): DatedForecast {
+  const dated: DatedForecast = {
+    ...result,
+    startDate: startDate.slice(0, 10),
+    p50Date: addDays(startDate, result.p50Weeks * 7),
+    p85Date: addDays(startDate, result.p85Weeks * 7),
+    p95Date: addDays(startDate, result.p95Weeks * 7),
+  };
+  if (targetDate) {
+    const daysToTarget = (new Date(targetDate).getTime() - new Date(startDate).getTime()) / DAY_MS;
+    const weeksAvailable = Math.floor(daysToTarget / 7);
+    let onTime = 0;
+    for (const [weeks, count] of Object.entries(result.histogram)) {
+      if (Number(weeks) <= weeksAvailable) onTime += count;
+    }
+    dated.targetDate = targetDate.slice(0, 10);
+    dated.onTimeProbability = result.trials > 0 ? onTime / result.trials : 0;
+  }
+  return dated;
+}
+
+/** Buckets resolved dates into weekly throughput counts, oldest first. */
+export function weeklyThroughputFrom(resolvedDates: string[], weeks: number, now: Date = new Date()): number[] {
+  const counts = new Array<number>(weeks).fill(0);
+  const end = now.getTime();
+  for (const iso of resolvedDates) {
+    const t = new Date(iso).getTime();
+    if (!Number.isFinite(t) || t > end) continue;
+    const weeksAgo = Math.floor((end - t) / (7 * DAY_MS));
+    if (weeksAgo < weeks) counts[weeks - 1 - weeksAgo]! += 1;
+  }
+  return counts;
+}

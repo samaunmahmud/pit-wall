@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { buildMockData, buildMockRace } from '../src/domain/mockRace';
+import { simulateStrategy } from '../src/domain/strategy';
+import { computeCarTelemetry } from '../src/domain/telemetry';
+import { weeklyThroughputFrom } from '../src/domain/forecast';
+import type { WorkItem } from '../src/domain/types';
+
+const now = new Date('2026-11-08T12:00:00Z');
+
+const item = (over: Partial<WorkItem>): WorkItem => ({
+  key: 'X-1',
+  summary: 's',
+  epicKey: 'E-1',
+  statusCategory: 'todo',
+  statusName: 'To Do',
+  created: '2026-10-01T00:00:00Z',
+  resolved: null,
+  blockedSince: null,
+  reopenCount: 0,
+  assigneeId: 'a',
+  ...over,
+});
+
+describe('computeCarTelemetry', () => {
+  const opts = { raceStart: '2026-10-08', targetDate: '2026-12-08', now };
+
+  it('reports a clean, on-pace epic as green', () => {
+    const items = [
+      item({ key: 'A', statusCategory: 'done', resolved: '2026-10-20T00:00:00Z' }),
+      item({ key: 'B', statusCategory: 'done', resolved: '2026-10-25T00:00:00Z' }),
+      item({ key: 'C', statusCategory: 'in_progress', assigneeId: 'b' }),
+    ];
+    const [car] = computeCarTelemetry([{ key: 'E-1', summary: 'Epic' }], items, opts);
+    expect(car!.state).toBe('green');
+    expect(car!.progress).toBeCloseTo(2 / 3);
+  });
+
+  it('wears tyres with aging blockers and late scope', () => {
+    const items = Array.from({ length: 6 }, (_, i) =>
+      item({ key: `K${i}`, blockedSince: '2026-10-28T00:00:00Z', created: '2026-11-01T00:00:00Z' }),
+    );
+    const [car] = computeCarTelemetry([{ key: 'E-1', summary: 'Epic' }], items, opts);
+    expect(car!.tyreWear).toBeGreaterThanOrEqual(70);
+    expect(car!.state).toBe('red');
+    expect(car!.blockers).toBe(6);
+  });
+});
+
+describe('mock race', () => {
+  it('builds a full race state', () => {
+    const race = buildMockRace(now);
+    expect(race.cars).toHaveLength(6);
+    expect(race.radio.length).toBeGreaterThan(0);
+    expect(race.forecast.onTimeProbability).toBeGreaterThanOrEqual(0);
+  });
+
+  it('cutting an epic never makes the forecast worse', () => {
+    const { items } = buildMockData(now);
+    const throughput = weeklyThroughputFrom(items.filter((i) => i.resolved).map((i) => i.resolved!), 12, now);
+    const r = simulateStrategy(
+      { items, weeklyThroughput: throughput, weeklyScopeGrowth: 1, startDate: now.toISOString(), targetDate: '2026-12-20' },
+      { cutEpics: ['PIT-3'] },
+    );
+    expect(r.daysSavedP85).toBeGreaterThanOrEqual(0);
+    expect(r.description).toContain('PIT-3');
+  });
+});

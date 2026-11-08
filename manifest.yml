@@ -1,0 +1,137 @@
+# Pit Wall — Forge manifest
+# Run `forge register` once to replace the placeholder app id below.
+app:
+  id: ari:cloud:ecosystem::app/REPLACE-WITH-FORGE-REGISTER
+  runtime:
+    name: nodejs22.x
+
+modules:
+  # ---------- UI: the pit wall inside a Jira project ----------
+  jira:projectPage:
+    - key: pit-wall-project-page
+      title: Pit Wall
+      resource: pit-wall-ui
+      resolver:
+        function: resolver
+      render: default
+      layout: blank
+
+  # ---------- Rovo: the race engineer agent ----------
+  rovo:agent:
+    - key: race-engineer
+      name: Race Engineer
+      description: >-
+        Your release race engineer. Reads live delivery telemetry from Jira,
+        forecasts the finish date, simulates strategy calls and tells you when to box.
+      prompt: >-
+        You are the Race Engineer on the Pit Wall. You talk like a calm, precise F1 race
+        engineer: short radio-style sentences, numbers first, one clear recommendation.
+        Always call the forecast-release or risk-radar action before making claims about
+        dates or risk. Never invent numbers. When the user asks "what if", call
+        simulate-strategy. Before any action that changes Jira, describe the change and
+        ask the user to confirm. Never single out or rank individual people; talk about
+        teams and work, not performance of named individuals.
+      conversationStarters:
+        - Are we going to make the release date?
+        - What's our biggest risk right now?
+        - What happens if we cut the slowest epic?
+        - Give me a race report for this release.
+      actions:
+        - forecast-release
+        - risk-radar
+        - simulate-strategy
+
+  action:
+    - key: forecast-release
+      name: Forecast release
+      function: action-forecast
+      actionVerb: GET
+      description: >-
+        Runs a Monte Carlo forecast for a Jira project's remaining work and returns
+        P50/P85/P95 finish dates plus the probability of hitting a target date.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. PIT.
+        targetDate:
+          title: Target date
+          type: string
+          required: false
+          description: Optional target release date in YYYY-MM-DD format.
+    - key: risk-radar
+      name: Risk radar
+      function: action-risk
+      actionVerb: GET
+      description: >-
+        Returns the per-epic telemetry (pace, tyre wear, engine temperature) and the
+        top risks for a Jira project, ranked by severity.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. PIT.
+    - key: simulate-strategy
+      name: Simulate strategy
+      function: action-simulate
+      actionVerb: GET
+      description: >-
+        Simulates a strategy call (cutting epics or adding capacity) and returns how
+        the finish-date forecast changes versus the current plan.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. PIT.
+        cutEpics:
+          title: Epics to cut
+          type: string
+          required: false
+          description: Comma-separated epic keys to remove from scope, e.g. PIT-1,PIT-4.
+        capacityChangePct:
+          title: Capacity change percent
+          type: number
+          required: false
+          description: Percentage change in team throughput, e.g. 20 for +20%.
+
+  # ---------- Atlassian-hosted LLM (no data egress) ----------
+  llm:
+    - key: pit-wall-llm
+      model:
+        - claude
+
+  # ---------- Daily telemetry snapshot ----------
+  scheduledTrigger:
+    - key: telemetry-snapshot
+      function: snapshot
+      interval: day
+
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: action-forecast
+      handler: index.forecastAction
+    - key: action-risk
+      handler: index.riskAction
+    - key: action-simulate
+      handler: index.simulateAction
+    - key: snapshot
+      handler: index.snapshotTrigger
+
+resources:
+  - key: pit-wall-ui
+    path: static/pit-wall/build
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - read:graph:jira
+  content:
+    styles:
+      - unsafe-inline

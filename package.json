@@ -1,0 +1,31 @@
+{
+  "name": "pit-wall",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pit Wall — race strategy for software delivery. An Atlassian Forge app for Jira with a Rovo race-engineer agent.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build:ui": "npm --prefix static/pit-wall run build",
+    "dev:ui": "npm --prefix static/pit-wall run dev",
+    "install:all": "npm install && npm --prefix static/pit-wall install",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "forge lint",
+    "deploy": "npm run build:ui && forge deploy",
+    "seed:init": "node scripts/seed/seed-demo.mjs init",
+    "seed:tick": "node scripts/seed/seed-demo.mjs tick"
+  },
+  "dependencies": {
+    "@forge/api": "latest",
+    "@forge/kvs": "latest",
+    "@forge/llm": "latest",
+    "@forge/resolver": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

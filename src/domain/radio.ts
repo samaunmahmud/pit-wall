@@ -1,0 +1,59 @@
+import { riskScore } from './telemetry';
+import type { CarTelemetry, DatedForecast, RadioCall } from './types';
+
+/**
+ * Deterministic, rule-based radio calls. These are the guaranteed baseline;
+ * the LLM layer can rephrase or expand them, but never invent the numbers.
+ */
+export function generateRadioCalls(cars: CarTelemetry[], forecast: DatedForecast, now = new Date()): RadioCall[] {
+  const calls: RadioCall[] = [];
+  const at = now.toISOString();
+  let n = 0;
+  const id = () => `radio-${now.getTime()}-${n++}`;
+
+  if (forecast.onTimeProbability !== undefined && forecast.targetDate) {
+    const pct = Math.round(forecast.onTimeProbability * 100);
+    if (pct < 50) {
+      calls.push({
+        id: id(),
+        priority: 'box',
+        createdAt: at,
+        message: `Box box. ${pct}% chance of making ${forecast.targetDate}. P85 finish is ${forecast.p85Date}. We need a strategy call.`,
+      });
+    } else if (pct < 80) {
+      calls.push({
+        id: id(),
+        priority: 'warning',
+        createdAt: at,
+        message: `Target is marginal. ${pct}% on-time, P85 ${forecast.p85Date}. Manage the gap.`,
+      });
+    } else {
+      calls.push({
+        id: id(),
+        priority: 'info',
+        createdAt: at,
+        message: `Good pace. ${pct}% on-time for ${forecast.targetDate}. Keep it clean.`,
+      });
+    }
+  }
+
+  const ranked = [...cars].sort((a, b) => riskScore(b) - riskScore(a));
+  for (const car of ranked.slice(0, 3)) {
+    if (car.state === 'green') continue;
+    const parts: string[] = [];
+    if (car.blockers > 0) parts.push(`${car.blockers} blocker${car.blockers > 1 ? 's' : ''}, oldest ${car.oldestBlockerDays} days`);
+    if (car.addedSinceStart > 0) parts.push(`${car.addedSinceStart} items added since lights out`);
+    if (car.pace < 0.85) parts.push(`pace ${Math.round(car.pace * 100)}% of required`);
+    if (car.engineTemp >= 55) parts.push(`engine running hot, WIP is stacking up`);
+    calls.push({
+      id: id(),
+      priority: car.state === 'red' ? 'box' : 'warning',
+      epicKey: car.epicKey,
+      createdAt: at,
+      message: `${car.name}: ${parts.join('; ') || 'degrading'}. ${
+        car.state === 'red' ? 'Recommend we box this one — review scope.' : 'Watch this.'
+      }`,
+    });
+  }
+  return calls;
+}
