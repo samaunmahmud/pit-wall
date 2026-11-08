@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RaceState } from '@domain/types';
 
-export function TopBar({ race }: { race: RaceState }) {
+export function TopBar({ race, onOpenSetup }: { race: RaceState; onOpenSetup: () => void }) {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 1000);
@@ -23,6 +23,9 @@ export function TopBar({ race }: { race: RaceState }) {
         <Stat label="P85 FINISH" value={race.forecast.p85Date} />
         <Stat label="ON-TIME" value={`${pct}%`} tone={tone} />
         <Stat label="SESSION" value={clock.toLocaleTimeString('en-GB')} />
+        <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">
+          RACE SETUP
+        </button>
         <span className={`badge ${race.source === 'live' ? 'badge-live' : 'badge-mock'}`}>
           {race.source === 'live' ? '● LIVE' : '◌ MOCK'}
         </span>

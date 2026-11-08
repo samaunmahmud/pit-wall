@@ -13,7 +13,7 @@
   jira/client   graph/teamworkGraph  llm/raceEngineer  storage/snapshots
      │                                                    
      └──────────────────► domain/  (pure, no Forge imports, shared with UI)
-                          forecast · telemetry · strategy · radio · mockRace
+                          forecast · telemetry · strategy · radio · config · mockRace
 ```
 
 **Rule:** `domain/` never imports Forge packages. That keeps the maths testable with plain vitest and lets the UI reuse it for local mock mode.
@@ -45,3 +45,7 @@ A Monte Carlo simulation over historical weekly throughput (sampled with replace
 - Teamwork Graph API: preview, user context only (`api.asUser().requestTeamworkGraph`). Not callable from scheduled triggers.
 - Forge LLMs: preview; requires the `llm` manifest module (major version bump).
 - `@forge/bridge` throws outside a Jira iframe, so the UI imports it lazily and falls back to mock data.
+
+## Race setup
+
+Each project stores a `RaceConfig` in KVS: race start ("lights out"), target date and the throughput window in weeks. `domain/config.ts` owns the rules. The settings panel validates as you type, and the `saveConfig` resolver re-validates with the same code, copying only known fields. Saving a setup also registers the project for the daily snapshot.

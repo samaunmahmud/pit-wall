@@ -100,6 +100,15 @@ export interface RaceState {
   source: 'live' | 'mock';
 }
 
+/** Per-project race setup, edited in the settings panel and stored in KVS. */
+export interface RaceConfig {
+  projectKey: string;
+  raceStart: string; // YYYY-MM-DD
+  targetDate: string; // YYYY-MM-DD
+  /** How many recent weeks of throughput feed the forecast. */
+  throughputWeeks: number;
+}
+
 export interface StrategyScenario {
   cutEpics?: string[];
   capacityChangePct?: number;

@@ -1,5 +1,8 @@
 import { kvs } from '@forge/kvs';
-import type { CarTelemetry } from '../domain/types';
+import { defaultRaceConfig } from '../domain/config';
+import type { CarTelemetry, RaceConfig } from '../domain/types';
+
+export type { RaceConfig };
 
 /**
  * Daily telemetry snapshots, so we can draw trends ("tyre wear rising for 3 days")
@@ -12,13 +15,6 @@ export interface Snapshot {
   cars: CarTelemetry[];
   remaining: number;
   doneThisWeek: number;
-}
-
-export interface RaceConfig {
-  projectKey: string;
-  raceStart: string; // YYYY-MM-DD
-  targetDate: string; // YYYY-MM-DD
-  throughputWeeks: number;
 }
 
 const snapKey = (projectKey: string, date: string) => `snap:${projectKey}:${date}`;
@@ -35,16 +31,7 @@ export async function getSnapshot(projectKey: string, date: string): Promise<Sna
 
 export async function getRaceConfig(projectKey: string): Promise<RaceConfig> {
   const stored = (await kvs.get(configKey(projectKey))) as RaceConfig | undefined;
-  if (stored) return stored;
-  const today = new Date();
-  const start = new Date(today.getTime() - 28 * 86_400_000);
-  const target = new Date(today.getTime() + 42 * 86_400_000);
-  return {
-    projectKey,
-    raceStart: start.toISOString().slice(0, 10),
-    targetDate: target.toISOString().slice(0, 10),
-    throughputWeeks: 12,
-  };
+  return stored ?? defaultRaceConfig(projectKey);
 }
 
 export async function saveRaceConfig(config: RaceConfig): Promise<void> {

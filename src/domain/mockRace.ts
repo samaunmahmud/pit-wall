@@ -1,7 +1,8 @@
 import { createRng, monteCarloForecast, toDatedForecast, weeklyThroughputFrom } from './forecast';
 import { generateRadioCalls } from './radio';
+import type { StrategyContext } from './strategy';
 import { computeCarTelemetry } from './telemetry';
-import type { Epic, RaceState, WorkItem } from './types';
+import type { Epic, RaceConfig, RaceState, WorkItem } from './types';
 
 /**
  * Deterministic fake race for local UI development (outside Jira) and tests.
@@ -38,8 +39,8 @@ export function buildMockData(now = new Date(), seed = 11) {
           : null;
       const blocked = statusCategory !== 'done' && rng() < (epicKey === 'PIT-2' || epicKey === 'PIT-4' ? 0.3 : 0.06);
       items.push({
-        key: `PIT-${n++}`,
-        summary: `Work item ${n}`,
+        key: `PIT-${++n}`,
+        summary: `Work item ${n - 100}`,
         epicKey,
         statusCategory,
         statusName: blocked ? 'Blocked' : statusCategory === 'done' ? 'Done' : statusCategory === 'in_progress' ? 'In Progress' : 'To Do',
@@ -54,22 +55,52 @@ export function buildMockData(now = new Date(), seed = 11) {
   return { epics, items, raceStart: raceStart.toISOString(), targetDate: new Date(now.getTime() + 35 * DAY).toISOString() };
 }
 
-export function buildMockRace(now = new Date()): RaceState {
-  const { epics, items, raceStart, targetDate } = buildMockData(now);
-  const cars = computeCarTelemetry(epics, items, { raceStart, targetDate, now });
-  const throughput = weeklyThroughputFrom(items.filter((i) => i.resolved).map((i) => i.resolved!), 12, now);
+const MOCK_SCOPE_GROWTH = 1.5;
+
+/** The setup the mock race starts with, before anything is edited. */
+export function mockRaceConfig(now = new Date()): RaceConfig {
+  const { raceStart, targetDate } = buildMockData(now);
+  return { projectKey: 'PIT', raceStart: raceStart.slice(0, 10), targetDate: targetDate.slice(0, 10), throughputWeeks: 12 };
+}
+
+function mockInputs(now: Date, config?: RaceConfig) {
+  const data = buildMockData(now);
+  const cfg = config ?? mockRaceConfig(now);
+  const throughput = weeklyThroughputFrom(
+    data.items.filter((i) => i.resolved).map((i) => i.resolved!),
+    cfg.throughputWeeks,
+    now,
+  );
+  return { ...data, cfg, throughput };
+}
+
+/** Same work items every time; the config only changes dates and the throughput window. */
+export function buildMockRace(now = new Date(), config?: RaceConfig): RaceState {
+  const { epics, items, cfg, throughput } = mockInputs(now, config);
+  const cars = computeCarTelemetry(epics, items, { raceStart: cfg.raceStart, targetDate: cfg.targetDate, now });
   const remaining = items.filter((i) => i.statusCategory !== 'done').length;
   const forecast = toDatedForecast(
-    monteCarloForecast({ weeklyThroughput: throughput, remaining, weeklyScopeGrowth: 1.5 }),
+    monteCarloForecast({ weeklyThroughput: throughput, remaining, weeklyScopeGrowth: MOCK_SCOPE_GROWTH }),
     now.toISOString(),
-    targetDate,
+    cfg.targetDate,
   );
   return {
-    projectKey: 'PIT',
+    projectKey: cfg.projectKey,
     generatedAt: now.toISOString(),
     cars: cars.sort((a, b) => b.progress - a.progress),
     forecast,
     radio: generateRadioCalls(cars, forecast, now),
     source: 'mock',
+  };
+}
+
+export function mockStrategyContext(now = new Date(), config?: RaceConfig): StrategyContext {
+  const { items, cfg, throughput } = mockInputs(now, config);
+  return {
+    items,
+    weeklyThroughput: throughput,
+    weeklyScopeGrowth: MOCK_SCOPE_GROWTH,
+    startDate: now.toISOString(),
+    targetDate: cfg.targetDate,
   };
 }
