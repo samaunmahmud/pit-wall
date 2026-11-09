@@ -108,6 +108,7 @@ describe('mock scenarios', () => {
     no_history: ['no_history'],
     thin_history: ['thin_history'],
     finished: ['chequered_flag'],
+    clustered: [],
   };
 
   for (const scenario of MOCK_DATA_SCENARIOS) {

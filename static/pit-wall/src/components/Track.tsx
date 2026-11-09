@@ -1,23 +1,23 @@
+import { TRACK_GEOMETRY, TRACK_VIEW, layoutTrack } from '@domain/trackLayout';
 import type { CarTelemetry } from '@domain/types';
 
-const W = 560;
-const H = 320;
-const CX = W / 2;
-const CY = H / 2;
-const RX = 230;
-const RY = 120;
+const W = TRACK_VIEW.width;
+const H = TRACK_VIEW.height;
+const { cx: CX, cy: CY, rx: RX, ry: RY } = TRACK_GEOMETRY;
 
-/** Cars run clockwise from the start/finish line at the top. Progress 1.0 = one full lap. */
-function positionOf(progress: number) {
-  const a = -Math.PI / 2 + Math.min(progress, 0.999) * Math.PI * 2;
+/** Plain lap position for the track markings (cars use layoutTrack). */
+function positionOf(t: number) {
+  const a = -Math.PI / 2 + t * Math.PI * 2;
   return { x: CX + RX * Math.cos(a), y: CY + RY * Math.sin(a) };
 }
+
 
 export function Track({ cars, selected, onSelect }: {
   cars: CarTelemetry[];
   selected: string | null;
   onSelect: (key: string) => void;
 }) {
+  const byKey = new Map(cars.map((c) => [c.epicKey, c]));
   return (
     <section className="panel track">
       <h2 className="panel-title">CIRCUIT · PROGRESS TO RELEASE</h2>
@@ -30,19 +30,23 @@ export function Track({ cars, selected, onSelect }: {
           return <circle key={i} cx={p.x} cy={p.y} r={1.5} className="track-tick" />;
         })}
         <line x1={CX} y1={CY - RY - 18} x2={CX} y2={CY - RY + 18} className="finish-line" />
-        <text x={CX + 8} y={CY - RY - 22} className="track-label">START / FINISH</text>
+        <text x={CX} y={14} textAnchor="middle" className="track-label">START / FINISH</text>
         <text x={CX} y={CY + 6} textAnchor="middle" className="track-center">
           {cars.filter((c) => c.state === 'red').length} BOX · {cars.filter((c) => c.state === 'amber').length} WATCH
         </text>
 
-        {cars.map((c) => {
-          const p = positionOf(c.progress);
+        {/* Tied cars are spread into a staggered grid; the timing tower has exact figures. */}
+        {layoutTrack(cars.map((c) => ({ key: c.epicKey, progress: c.progress }))).map((slot) => {
+          const c = byKey.get(slot.key)!;
           const isSel = selected === c.epicKey;
           return (
             <g key={c.epicKey} className={`car car-${c.state}`} onClick={() => onSelect(c.epicKey)}>
-              {isSel && <circle cx={p.x} cy={p.y} r={16} className="car-halo" />}
-              <circle cx={p.x} cy={p.y} r={9} className="car-dot" />
-              <text x={p.x} y={p.y - 14} textAnchor="middle" className="car-label">{c.epicKey}</text>
+              <title>{`${c.epicKey} ${c.name}: ${Math.round(c.progress * 100)}% done`}</title>
+              {isSel && <circle cx={slot.x} cy={slot.y} r={16} className="car-halo" />}
+              <circle cx={slot.x} cy={slot.y} r={9} className="car-dot" />
+              <text x={slot.labelX} y={slot.labelY} textAnchor="middle" dominantBaseline="central" className="car-label">
+                {c.epicKey}
+              </text>
             </g>
           );
         })}

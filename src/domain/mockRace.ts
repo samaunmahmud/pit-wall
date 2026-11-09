@@ -60,7 +60,7 @@ const MOCK_SCOPE_GROWTH = 1.5;
  * Data situations the UI must handle, reproducible locally with `?scenario=` in
  * mock mode. Failure scenarios (no access, Jira down) live in the UI's api layer.
  */
-export const MOCK_DATA_SCENARIOS = ['normal', 'no_epics', 'no_work', 'no_history', 'thin_history', 'finished'] as const;
+export const MOCK_DATA_SCENARIOS = ['normal', 'no_epics', 'no_work', 'no_history', 'thin_history', 'finished', 'clustered'] as const;
 export type MockDataScenario = (typeof MOCK_DATA_SCENARIOS)[number];
 
 function applyScenario(data: ReturnType<typeof buildMockData>, scenario: MockDataScenario, now: Date) {
@@ -95,6 +95,25 @@ function applyScenario(data: ReturnType<typeof buildMockData>, scenario: MockDat
           blockedSince: null,
         })),
       };
+    case 'clustered': {
+      // Three bunches on track: three cars tied at 50%, two near 25%, one alone near 75%.
+      const share: Record<string, number> = { 'PIT-1': 0.5, 'PIT-2': 0.5, 'PIT-3': 0.5, 'PIT-4': 0.25, 'PIT-5': 0.25, 'PIT-6': 0.75 };
+      const seen = new Map<string, number>();
+      const counts = new Map<string, number>();
+      for (const i of items) counts.set(i.epicKey!, (counts.get(i.epicKey!) ?? 0) + 1);
+      return {
+        ...data,
+        items: items.map((i, n): WorkItem => {
+          const k = i.epicKey!;
+          const idx = seen.get(k) ?? 0;
+          seen.set(k, idx + 1);
+          const done = idx < Math.round(share[k]! * counts.get(k)!);
+          return done
+            ? { ...i, statusCategory: 'done', statusName: 'Done', blockedSince: null, resolved: i.resolved ?? new Date(now.getTime() - ((n % 6) + 1) * 7 * DAY).toISOString() }
+            : { ...i, statusCategory: i.statusCategory === 'done' ? 'todo' : i.statusCategory, statusName: i.statusCategory === 'done' ? 'To Do' : i.statusName, resolved: null };
+        }),
+      };
+    }
     default:
       return { ...data, epics, items };
   }
