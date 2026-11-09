@@ -1,3 +1,4 @@
+import { formatDnfRate } from '@domain/format';
 import type { DatedForecast } from '@domain/types';
 
 const W = 900;
@@ -29,6 +30,7 @@ export function ForecastPanel({ forecast, compare, reliable }: {
     );
   }
 
+  const dnf = formatDnfRate(forecast.dnfRate);
   const weeks = Object.keys(forecast.histogram).map(Number);
   const cmpWeeks = compare ? Object.keys(compare.histogram).map(Number) : [];
   const maxWeek = Math.max(1, ...weeks, ...cmpWeeks);
@@ -77,7 +79,7 @@ export function ForecastPanel({ forecast, compare, reliable }: {
           <div><dt>P50</dt><dd>{forecast.p50Date}</dd></div>
           <div><dt>P85</dt><dd>{forecast.p85Date}</dd></div>
           <div><dt>P95</dt><dd>{forecast.p95Date}</dd></div>
-          {forecast.dnfRate > 0 && <div><dt>DNF</dt><dd className="tone-alert">{Math.round(forecast.dnfRate * 100)}%</dd></div>}
+          {dnf && <div><dt>DNF</dt><dd className="tone-alert">{dnf}</dd></div>}
         </dl>
       </div>
     </section>
