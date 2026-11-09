@@ -28,9 +28,11 @@ export function failureCodeFromStatus(status: number): FailureCode {
 }
 
 export const FAILURE_COPY: Record<FailureCode, { title: string; hint: string; retry: boolean }> = {
+  // Jira returns the same 400 for a project that doesn't exist and one you can't
+  // browse, so the copy must not claim to know which it is.
   permission_denied: {
-    title: 'NO ACCESS TO THE PIT LANE',
-    hint: "You don't have permission to browse this project's issues. Ask a Jira admin for Browse Projects permission, then retry.",
+    title: 'TRACK UNAVAILABLE',
+    hint: "Project not found, or you don't have access to it.",
     retry: true,
   },
   not_found: {
