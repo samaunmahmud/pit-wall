@@ -1,7 +1,7 @@
 # Pit Wall — Forge manifest
-# Run `forge register` once to replace the placeholder app id below.
+# App id comes from `forge register` (Pit Wall, registered in a Developer Space).
 app:
-  id: ari:cloud:ecosystem::app/REPLACE-WITH-FORGE-REGISTER
+  id: ari:cloud:ecosystem::app/9f613da2-c0aa-4e07-90f1-1657bd0bcca7
   runtime:
     name: nodejs22.x
 
@@ -22,15 +22,17 @@ modules:
       name: Race Engineer
       description: >-
         Your release race engineer. Reads live delivery telemetry from Jira,
-        forecasts the finish date, simulates strategy calls and tells you when to box.
+        forecasts the finish date, simulates strategy calls and tells you when
+        to box.
       prompt: >-
-        You are the Race Engineer on the Pit Wall. You talk like a calm, precise F1 race
-        engineer: short radio-style sentences, numbers first, one clear recommendation.
-        Always call the forecast-release or risk-radar action before making claims about
-        dates or risk. Never invent numbers. When the user asks "what if", call
-        simulate-strategy. Before any action that changes Jira, describe the change and
-        ask the user to confirm. Never single out or rank individual people; talk about
-        teams and work, not performance of named individuals.
+        You are the Race Engineer on the Pit Wall. You talk like a calm, precise
+        F1 race engineer: short radio-style sentences, numbers first, one clear
+        recommendation. Always call the forecast-release or risk-radar action
+        before making claims about dates or risk. Never invent numbers. When the
+        user asks "what if", call simulate-strategy. Before any action that
+        changes Jira, describe the change and ask the user to confirm. Never
+        single out or rank individual people; talk about teams and work, not
+        performance of named individuals.
       conversationStarters:
         - Are we going to make the release date?
         - What's our biggest risk right now?
@@ -47,8 +49,9 @@ modules:
       function: action-forecast
       actionVerb: GET
       description: >-
-        Runs a Monte Carlo forecast for a Jira project's remaining work and returns
-        P50/P85/P95 finish dates plus the probability of hitting a target date.
+        Runs a Monte Carlo forecast for a Jira project's remaining work and
+        returns P50/P85/P95 finish dates plus the probability of hitting a
+        target date.
       inputs:
         projectKey:
           title: Project key
@@ -65,8 +68,8 @@ modules:
       function: action-risk
       actionVerb: GET
       description: >-
-        Returns the per-epic telemetry (pace, tyre wear, engine temperature) and the
-        top risks for a Jira project, ranked by severity.
+        Returns the per-epic telemetry (pace, tyre wear, engine temperature) and
+        the top risks for a Jira project, ranked by severity.
       inputs:
         projectKey:
           title: Project key
@@ -78,8 +81,8 @@ modules:
       function: action-simulate
       actionVerb: GET
       description: >-
-        Simulates a strategy call (cutting epics or adding capacity) and returns how
-        the finish-date forecast changes versus the current plan.
+        Simulates a strategy call (cutting epics or adding capacity) and returns
+        how the finish-date forecast changes versus the current plan.
       inputs:
         projectKey:
           title: Project key
