@@ -1,24 +1,32 @@
 import { useState } from 'react';
 import type { CarTelemetry, StrategyResult } from '@domain/types';
-import { fetchStrategy } from '../api';
+import { FAILURE_COPY } from '@domain/failure';
+import { asPitWallError, fetchStrategy } from '../api';
 
-export function StrategyPanel({ cars, onResult }: {
+export function StrategyPanel({ cars, enabled, onResult }: {
   cars: CarTelemetry[];
+  /** What-ifs need a forecast to compare against. */
+  enabled: boolean;
   onResult: (r: StrategyResult | null) => void;
 }) {
   const [cut, setCut] = useState<string[]>([]);
   const [capacity, setCapacity] = useState(0);
   const [result, setResult] = useState<StrategyResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const toggle = (k: string) => setCut((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
 
   async function run() {
     setBusy(true);
+    setError(null);
     try {
       const r = await fetchStrategy({ cutEpics: cut, capacityChangePct: capacity });
       setResult(r);
       onResult(r);
+    } catch (e) {
+      const err = asPitWallError(e);
+      setError(err.code === 'invalid_input' ? err.message : FAILURE_COPY[err.code].hint);
     } finally {
       setBusy(false);
     }
@@ -28,6 +36,7 @@ export function StrategyPanel({ cars, onResult }: {
     setCut([]);
     setCapacity(0);
     setResult(null);
+    setError(null);
     onResult(null);
   }
 
@@ -49,9 +58,11 @@ export function StrategyPanel({ cars, onResult }: {
           <input type="range" min={-30} max={50} step={5} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
         </label>
         <div className="strategy-actions">
-          <button className="primary-btn" onClick={run} disabled={busy}>{busy ? 'SIMULATING…' : 'RUN SIMULATION'}</button>
+          <button className="primary-btn" onClick={run} disabled={busy || !enabled}>{busy ? 'SIMULATING…' : 'RUN SIMULATION'}</button>
           <button className="ghost-btn" onClick={reset}>RESET</button>
         </div>
+        {!enabled && <p className="form-hint">Strategy calls unlock once there's completed work to forecast from.</p>}
+        {error && <p className="form-error" role="alert">{error}</p>}
         {result && (
           <div className="strategy-result">
             <span className="mono">P85 {result.baseline.p85Date} → {result.scenario.p85Date}</span>

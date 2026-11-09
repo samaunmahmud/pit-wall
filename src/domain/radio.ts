@@ -5,13 +5,20 @@ import type { CarTelemetry, DatedForecast, RadioCall } from './types';
  * Deterministic, rule-based radio calls. These are the guaranteed baseline;
  * the LLM layer can rephrase or expand them, but never invent the numbers.
  */
-export function generateRadioCalls(cars: CarTelemetry[], forecast: DatedForecast, now = new Date()): RadioCall[] {
+export function generateRadioCalls(
+  cars: CarTelemetry[],
+  forecast: DatedForecast,
+  now = new Date(),
+  { forecastReliable = true }: { forecastReliable?: boolean } = {},
+): RadioCall[] {
   const calls: RadioCall[] = [];
   const at = now.toISOString();
   let n = 0;
   const id = () => `radio-${now.getTime()}-${n++}`;
 
-  if (forecast.onTimeProbability !== undefined && forecast.targetDate) {
+  // With no completed work to learn from, the forecast says 0% on-time for every
+  // project. Shouting "box box" about that would be noise, so stay quiet on dates.
+  if (forecastReliable && forecast.onTimeProbability !== undefined && forecast.targetDate) {
     const pct = Math.round(forecast.onTimeProbability * 100);
     if (pct < 50) {
       calls.push({

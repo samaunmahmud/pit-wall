@@ -7,10 +7,15 @@ import {
   validateRaceConfig,
 } from '@domain/config';
 import type { RaceConfig } from '@domain/types';
-import { fetchConfig, saveConfig } from '../api';
+import { FAILURE_COPY } from '@domain/failure';
+import { asPitWallError, fetchConfig, saveConfig } from '../api';
 
 const DAY_MS = 86_400_000;
-const message = (e: unknown) => String((e as Error)?.message ?? e);
+/** Validation errors are already human-readable; everything else gets the standard copy. */
+const message = (e: unknown) => {
+  const err = asPitWallError(e);
+  return err.code === 'invalid_input' ? err.message : FAILURE_COPY[err.code].hint;
+};
 
 export function SettingsPanel({ onClose, onSaved }: {
   onClose: () => void;
@@ -68,7 +73,7 @@ export function SettingsPanel({ onClose, onSaved }: {
           </button>
         </div>
 
-        {loadError && <p className="form-error" role="alert">Couldn't load the race setup · {loadError}</p>}
+        {loadError && <p className="form-error" role="alert">Couldn't load the race setup. {loadError}</p>}
         {!draft && !loadError && <p className="form-hint mono">LOADING SETUP…</p>}
 
         {draft && (

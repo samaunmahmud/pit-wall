@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { RaceState } from '@domain/types';
 
-export function TopBar({ race, onOpenSetup }: { race: RaceState; onOpenSetup: () => void }) {
+export function TopBar({ race, reliable, onOpenSetup }: {
+  race: RaceState;
+  /** False when there's no history to forecast from: show dashes, not a fake 0%. */
+  reliable: boolean;
+  onOpenSetup: () => void;
+}) {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 1000);
@@ -9,7 +14,7 @@ export function TopBar({ race, onOpenSetup }: { race: RaceState; onOpenSetup: ()
   }, []);
 
   const pct = Math.round((race.forecast.onTimeProbability ?? 0) * 100);
-  const tone = pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'alert';
+  const tone = !reliable ? undefined : pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'alert';
 
   return (
     <header className="topbar">
@@ -20,8 +25,8 @@ export function TopBar({ race, onOpenSetup }: { race: RaceState; onOpenSetup: ()
       </div>
       <div className="topbar-stats">
         <Stat label="TARGET" value={race.forecast.targetDate ?? '—'} />
-        <Stat label="P85 FINISH" value={race.forecast.p85Date} />
-        <Stat label="ON-TIME" value={`${pct}%`} tone={tone} />
+        <Stat label="P85 FINISH" value={reliable ? race.forecast.p85Date : '—'} />
+        <Stat label="ON-TIME" value={reliable ? `${pct}%` : '—'} tone={tone} />
         <Stat label="SESSION" value={clock.toLocaleTimeString('en-GB')} />
         <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">
           RACE SETUP

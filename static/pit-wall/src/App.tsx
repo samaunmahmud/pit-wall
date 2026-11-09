@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { hasReliableForecast } from '@domain/readiness';
 import type { RaceState, StrategyResult } from '@domain/types';
-import { fetchRaceState } from './api';
+import { asPitWallError, fetchRaceState, type PitWallError } from './api';
+import { FailureScreen } from './components/FailureScreen';
 import { ForecastPanel } from './components/ForecastPanel';
+import { EmptyGrid, NoticeStrip } from './components/Notices';
 import { RadioFeed } from './components/RadioFeed';
 import { SettingsPanel } from './components/SettingsPanel';
 import { StrategyPanel } from './components/StrategyPanel';
@@ -11,18 +14,21 @@ import { Track } from './components/Track';
 
 export default function App() {
   const [race, setRace] = useState<RaceState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PitWallError | null>(null);
+  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [strategy, setStrategy] = useState<StrategyResult | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
 
   const load = useCallback(() => {
+    setLoading(true);
     fetchRaceState()
       .then((r) => {
         setRace(r);
         setError(null);
       })
-      .catch((e) => setError(String(e?.message ?? e)));
+      .catch((e) => setError(asPitWallError(e)))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(load, [load]);
@@ -35,19 +41,33 @@ export default function App() {
     load();
   }, [load]);
 
-  if (error) return <div className="splash tone-alert">TELEMETRY LOST · {error}</div>;
-  if (!race) return <div className="splash">ACQUIRING TELEMETRY…</div>;
+  if (error) return <FailureScreen error={error} retrying={loading} onRetry={load} />;
+  if (!race) return <div className="splash" role="status">ACQUIRING TELEMETRY…</div>;
+
+  const blocking = race.notices.find((n) => n.severity === 'blocking');
+  const reliable = hasReliableForecast(race.notices);
 
   return (
     <div className="wall">
-      <TopBar race={race} onOpenSetup={() => setSetupOpen(true)} />
-      <main className="grid">
-        <TimingTower cars={race.cars} selected={selected} onSelect={setSelected} />
-        <Track cars={race.cars} selected={selected} onSelect={setSelected} />
-        <RadioFeed calls={race.radio} />
-        <ForecastPanel forecast={strategy?.scenario ?? race.forecast} compare={strategy ? strategy.baseline : undefined} />
-        <StrategyPanel key={race.generatedAt} cars={race.cars} onResult={setStrategy} />
-      </main>
+      <TopBar race={race} reliable={reliable} onOpenSetup={() => setSetupOpen(true)} />
+      {blocking ? (
+        <EmptyGrid notice={blocking} onOpenSetup={() => setSetupOpen(true)} onRefresh={load} refreshing={loading} />
+      ) : (
+        <>
+          <NoticeStrip notices={race.notices} />
+          <main className="grid">
+            <TimingTower cars={race.cars} selected={selected} onSelect={setSelected} />
+            <Track cars={race.cars} selected={selected} onSelect={setSelected} />
+            <RadioFeed calls={race.radio} />
+            <ForecastPanel
+              forecast={strategy?.scenario ?? race.forecast}
+              compare={strategy ? strategy.baseline : undefined}
+              reliable={reliable}
+            />
+            <StrategyPanel key={race.generatedAt} cars={race.cars} enabled={reliable} onResult={setStrategy} />
+          </main>
+        </>
+      )}
       {setupOpen && <SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} />}
     </div>
   );

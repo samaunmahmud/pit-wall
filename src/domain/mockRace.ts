@@ -1,7 +1,6 @@
-import { createRng, monteCarloForecast, toDatedForecast, weeklyThroughputFrom } from './forecast';
-import { generateRadioCalls } from './radio';
+import { createRng, weeklyThroughputFrom } from './forecast';
+import { assembleRaceState } from './race';
 import type { StrategyContext } from './strategy';
-import { computeCarTelemetry } from './telemetry';
 import type { Epic, RaceConfig, RaceState, WorkItem } from './types';
 
 /**
@@ -57,14 +56,58 @@ export function buildMockData(now = new Date(), seed = 11) {
 
 const MOCK_SCOPE_GROWTH = 1.5;
 
+/**
+ * Data situations the UI must handle, reproducible locally with `?scenario=` in
+ * mock mode. Failure scenarios (no access, Jira down) live in the UI's api layer.
+ */
+export const MOCK_DATA_SCENARIOS = ['normal', 'no_epics', 'no_work', 'no_history', 'thin_history', 'finished'] as const;
+export type MockDataScenario = (typeof MOCK_DATA_SCENARIOS)[number];
+
+function applyScenario(data: ReturnType<typeof buildMockData>, scenario: MockDataScenario, now: Date) {
+  const DAY = 86_400_000;
+  const { epics, items } = data;
+  switch (scenario) {
+    case 'no_epics':
+      return { ...data, epics: [], items: [] };
+    case 'no_work':
+      return { ...data, items: [] };
+    case 'no_history':
+      return {
+        ...data,
+        items: items.map((i): WorkItem =>
+          i.statusCategory === 'done' ? { ...i, statusCategory: 'todo', statusName: 'To Do', resolved: null } : i,
+        ),
+      };
+    case 'thin_history':
+      // Everything that's done was closed in the last few days: one active week.
+      return {
+        ...data,
+        items: items.map((i) => (i.resolved ? { ...i, resolved: new Date(now.getTime() - 2 * DAY).toISOString() } : i)),
+      };
+    case 'finished':
+      return {
+        ...data,
+        items: items.map((i): WorkItem => ({
+          ...i,
+          statusCategory: 'done',
+          statusName: 'Done',
+          resolved: i.resolved ?? new Date(now.getTime() - 3 * DAY).toISOString(),
+          blockedSince: null,
+        })),
+      };
+    default:
+      return { ...data, epics, items };
+  }
+}
+
 /** The setup the mock race starts with, before anything is edited. */
 export function mockRaceConfig(now = new Date()): RaceConfig {
   const { raceStart, targetDate } = buildMockData(now);
   return { projectKey: 'PIT', raceStart: raceStart.slice(0, 10), targetDate: targetDate.slice(0, 10), throughputWeeks: 12 };
 }
 
-function mockInputs(now: Date, config?: RaceConfig) {
-  const data = buildMockData(now);
+function mockInputs(now: Date, config?: RaceConfig, scenario: MockDataScenario = 'normal') {
+  const data = applyScenario(buildMockData(now), scenario, now);
   const cfg = config ?? mockRaceConfig(now);
   const throughput = weeklyThroughputFrom(
     data.items.filter((i) => i.resolved).map((i) => i.resolved!),
@@ -75,27 +118,21 @@ function mockInputs(now: Date, config?: RaceConfig) {
 }
 
 /** Same work items every time; the config only changes dates and the throughput window. */
-export function buildMockRace(now = new Date(), config?: RaceConfig): RaceState {
-  const { epics, items, cfg, throughput } = mockInputs(now, config);
-  const cars = computeCarTelemetry(epics, items, { raceStart: cfg.raceStart, targetDate: cfg.targetDate, now });
-  const remaining = items.filter((i) => i.statusCategory !== 'done').length;
-  const forecast = toDatedForecast(
-    monteCarloForecast({ weeklyThroughput: throughput, remaining, weeklyScopeGrowth: MOCK_SCOPE_GROWTH }),
-    now.toISOString(),
-    cfg.targetDate,
-  );
-  return {
-    projectKey: cfg.projectKey,
-    generatedAt: now.toISOString(),
-    cars: cars.sort((a, b) => b.progress - a.progress),
-    forecast,
-    radio: generateRadioCalls(cars, forecast, now),
+export function buildMockRace(now = new Date(), config?: RaceConfig, scenario: MockDataScenario = 'normal'): RaceState {
+  const { epics, items, cfg, throughput } = mockInputs(now, config, scenario);
+  return assembleRaceState({
+    config: cfg,
+    epics,
+    items,
+    throughput,
+    weeklyScopeGrowth: MOCK_SCOPE_GROWTH,
+    now,
     source: 'mock',
-  };
+  });
 }
 
-export function mockStrategyContext(now = new Date(), config?: RaceConfig): StrategyContext {
-  const { items, cfg, throughput } = mockInputs(now, config);
+export function mockStrategyContext(now = new Date(), config?: RaceConfig, scenario: MockDataScenario = 'normal'): StrategyContext {
+  const { items, cfg, throughput } = mockInputs(now, config, scenario);
   return {
     items,
     weeklyThroughput: throughput,

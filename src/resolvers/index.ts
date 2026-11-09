@@ -1,43 +1,70 @@
 import Resolver from '@forge/resolver';
 import { hasErrors, mergeRaceConfig, validateRaceConfig } from '../domain/config';
+import type { Failure, Result } from '../domain/failure';
+import { JiraRequestError } from '../jira/client';
 import { writeRaceReport } from '../llm/raceEngineer';
 import { getRaceState, runStrategy } from '../raceService';
 import { getRaceConfig, saveRaceConfig } from '../storage/snapshots';
 
 const resolver = new Resolver();
 
+/** Thrown for bad input from the UI; reported back as invalid_input with its message. */
+class InvalidInputError extends Error {}
+
+function toFailure(err: unknown): Failure {
+  if (err instanceof JiraRequestError) return { code: err.code, message: err.message };
+  if (err instanceof InvalidInputError) return { code: 'invalid_input', message: err.message };
+  return { code: 'unknown', message: err instanceof Error ? err.message : String(err) };
+}
+
+/**
+ * Every resolver returns a Result rather than throwing: invoke() turns a thrown
+ * error into a generic message, and the UI needs the code to show the right state.
+ */
+function define<T>(key: string, fn: (req: { payload: any; context: any }) => Promise<T>) {
+  resolver.define(key, async (req): Promise<Result<T>> => {
+    try {
+      return { ok: true, data: await fn(req) };
+    } catch (err) {
+      const failure = toFailure(err);
+      console.error(`Resolver ${key} failed [${failure.code}]`, err);
+      return { ok: false, failure };
+    }
+  });
+}
+
 /** The Jira project the page is open in wins; payload is only a fallback (e.g. local tooling). */
 function projectKeyFrom(context: any, payload: any): string {
   const key = context?.extension?.project?.key ?? payload?.projectKey;
-  if (!key) throw new Error('No project key in context or payload');
+  if (!key) throw new InvalidInputError('No project key in context or payload.');
   return key;
 }
 
-resolver.define('getRaceState', async ({ payload, context }) => {
+define('getRaceState', async ({ payload, context }) => {
   return getRaceState(projectKeyFrom(context, payload));
 });
 
-resolver.define('simulate', async ({ payload, context }) => {
+define('simulate', async ({ payload, context }) => {
   return runStrategy(projectKeyFrom(context, payload), {
     cutEpics: payload?.cutEpics ?? [],
     capacityChangePct: payload?.capacityChangePct ?? 0,
   });
 });
 
-resolver.define('getConfig', async ({ payload, context }) => {
+define('getConfig', async ({ payload, context }) => {
   return getRaceConfig(projectKeyFrom(context, payload));
 });
 
-resolver.define('saveConfig', async ({ payload, context }) => {
+define('saveConfig', async ({ payload, context }) => {
   const projectKey = projectKeyFrom(context, payload);
   const config = mergeRaceConfig(await getRaceConfig(projectKey), payload?.config);
   const errors = validateRaceConfig(config);
-  if (hasErrors(errors)) throw new Error(`Invalid race setup: ${Object.values(errors).join(' ')}`);
+  if (hasErrors(errors)) throw new InvalidInputError(Object.values(errors).join(' '));
   await saveRaceConfig(config);
   return config;
 });
 
-resolver.define('raceReport', async ({ payload, context }) => {
+define('raceReport', async ({ payload, context }) => {
   const state = await getRaceState(projectKeyFrom(context, payload));
   const text = await writeRaceReport(state);
   return { text: text ?? state.radio.map((r) => r.message).join('\n') };

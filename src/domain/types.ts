@@ -91,12 +91,24 @@ export interface RadioCall {
   createdAt: string;
 }
 
+export type RaceNoticeCode = 'no_epics' | 'no_work' | 'no_history' | 'thin_history' | 'chequered_flag' | 'unlinked_work';
+
+/** Why the race view is empty or less trustworthy than usual. See domain/readiness.ts. */
+export interface RaceNotice {
+  code: RaceNoticeCode;
+  /** blocking = nothing to show; warning = shown but caveated; info = context only. */
+  severity: 'blocking' | 'warning' | 'info';
+  title: string;
+  detail: string;
+}
+
 export interface RaceState {
   projectKey: string;
   generatedAt: string;
   cars: CarTelemetry[];
   forecast: DatedForecast;
   radio: RadioCall[];
+  notices: RaceNotice[];
   source: 'live' | 'mock';
 }
 

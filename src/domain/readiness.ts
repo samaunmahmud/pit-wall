@@ -1,0 +1,85 @@
+import type { Epic, RaceNotice, WorkItem } from './types';
+
+/**
+ * Decides whether a project has enough data to race, and says what's missing.
+ * Pure, so the UI, the resolvers and the Rovo actions all report the same thing.
+ */
+
+/** Fewer active weeks than this and the forecast is shown, but flagged low-confidence. */
+export const MIN_ACTIVE_WEEKS = 3;
+
+export interface ReadinessInput {
+  epics: Epic[];
+  items: WorkItem[];
+  /** Weekly completed counts over the throughput window, oldest first. */
+  throughput: number[];
+}
+
+export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNotice[] {
+  if (epics.length === 0) {
+    return [{
+      code: 'no_epics',
+      severity: 'blocking',
+      title: 'NO CARS ON THE GRID',
+      detail: 'This project has no epics yet. Each epic is a car on track: create epics and add work items under them.',
+    }];
+  }
+
+  const epicKeys = new Set(epics.map((e) => e.key));
+  const linked = items.filter((i) => i.epicKey && epicKeys.has(i.epicKey));
+  if (linked.length === 0) {
+    return [{
+      code: 'no_work',
+      severity: 'blocking',
+      title: 'CARS ARE IN THE GARAGE',
+      detail: `${epics.length} epic${epics.length === 1 ? '' : 's'} found, but no work items are linked to them. Add stories or tasks under your epics to start the race.`,
+    }];
+  }
+
+  const notices: RaceNotice[] = [];
+  const remaining = items.filter((i) => i.statusCategory !== 'done').length;
+  const weeks = throughput.length;
+  const activeWeeks = throughput.filter((n) => n > 0).length;
+
+  if (remaining === 0) {
+    notices.push({
+      code: 'chequered_flag',
+      severity: 'info',
+      title: 'CHEQUERED FLAG',
+      detail: 'Every work item is done. Set up the next race when the new release starts.',
+    });
+  } else if (activeWeeks === 0) {
+    notices.push({
+      code: 'no_history',
+      severity: 'warning',
+      title: 'NO LAP TIMES YET',
+      detail: `Nothing was completed in the last ${weeks} weeks, so there's no pace to forecast from. The finish forecast appears once work starts closing, or widen the throughput window in race setup.`,
+    });
+  } else if (activeWeeks < MIN_ACTIVE_WEEKS) {
+    notices.push({
+      code: 'thin_history',
+      severity: 'warning',
+      title: 'LOW-CONFIDENCE FORECAST',
+      detail: `Only ${activeWeeks} of the last ${weeks} weeks had completed work. Treat the dates as rough until more laps are in.`,
+    });
+  }
+
+  const unlinked = items.length - linked.length;
+  if (unlinked > 0) {
+    notices.push({
+      code: 'unlinked_work',
+      severity: 'info',
+      title: 'WORK OFF TRACK',
+      detail: `${unlinked} work item${unlinked === 1 ? ' sits' : 's sit'} outside any epic. ${unlinked === 1 ? 'It counts' : 'They count'} toward the finish forecast but ${unlinked === 1 ? "doesn't" : "don't"} appear as a car.`,
+    });
+  }
+
+  return notices;
+}
+
+/** True when there's nothing to put on track at all. */
+export const isBlocked = (notices: RaceNotice[]) => notices.some((n) => n.severity === 'blocking');
+
+/** False when the forecast dates would be meaningless (no completed work to learn from). */
+export const hasReliableForecast = (notices: RaceNotice[]) =>
+  !notices.some((n) => n.severity === 'blocking' || n.code === 'no_history');

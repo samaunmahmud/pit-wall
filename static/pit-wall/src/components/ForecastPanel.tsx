@@ -4,7 +4,31 @@ const W = 900;
 const H = 220;
 const PAD = 26;
 
-export function ForecastPanel({ forecast, compare }: { forecast: DatedForecast; compare?: DatedForecast }) {
+export function ForecastPanel({ forecast, compare, reliable }: {
+  forecast: DatedForecast;
+  compare?: DatedForecast;
+  /** False when there's no completed work to learn from. */
+  reliable: boolean;
+}) {
+  if (!reliable) {
+    return (
+      <section className="panel forecast">
+        <h2 className="panel-title">FINISH FORECAST</h2>
+        <div className="forecast-body">
+          <div className="forecast-empty" role="status">
+            <span className="forecast-empty-title">NO LAP TIMES YET</span>
+            <span>The forecast learns from completed work. It appears once items start closing.</span>
+          </div>
+          <dl className="pctl">
+            <div><dt>P50</dt><dd>—</dd></div>
+            <div><dt>P85</dt><dd>—</dd></div>
+            <div><dt>P95</dt><dd>—</dd></div>
+          </dl>
+        </div>
+      </section>
+    );
+  }
+
   const weeks = Object.keys(forecast.histogram).map(Number);
   const cmpWeeks = compare ? Object.keys(compare.histogram).map(Number) : [];
   const maxWeek = Math.max(1, ...weeks, ...cmpWeeks);

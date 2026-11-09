@@ -1,4 +1,5 @@
 import api, { route } from '@forge/api';
+import { failureCodeFromStatus, type FailureCode } from '../domain/failure';
 import type { Epic, StatusCategory, WorkItem } from '../domain/types';
 
 /**
@@ -10,6 +11,31 @@ import type { Epic, StatusCategory, WorkItem } from '../domain/types';
  */
 
 type Requester = 'app' | 'user';
+
+/** A failed Jira call, already mapped to a domain failure code. */
+export class JiraRequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: FailureCode,
+    detail: string,
+  ) {
+    super(`Jira request failed (${status}): ${detail}`);
+    this.name = 'JiraRequestError';
+  }
+}
+
+/**
+ * Jira answers a JQL search on a project you can't browse with a 400 saying the
+ * project "does not exist", so it doesn't leak which projects exist. For a project
+ * page we're already inside, that means missing Browse Projects permission.
+ */
+const HIDDEN_PROJECT = /does not exist for the field 'project'/i;
+
+async function toJiraError(res: { status: number; text(): Promise<string> }): Promise<JiraRequestError> {
+  const body = await res.text().catch(() => '');
+  const code = res.status === 400 && HIDDEN_PROJECT.test(body) ? 'permission_denied' : failureCodeFromStatus(res.status);
+  return new JiraRequestError(res.status, code, body.slice(0, 500));
+}
 
 const FIELDS = ['summary', 'status', 'issuetype', 'parent', 'created', 'resolutiondate', 'assignee', 'labels'];
 
@@ -44,7 +70,7 @@ async function searchJql(jql: string, as: Requester, expandChangelog = false): P
         ...(expandChangelog ? { expand: 'changelog' } : {}),
       }),
     });
-    if (!res.ok) throw new Error(`Jira search failed (${res.status}): ${await res.text()}`);
+    if (!res.ok) throw await toJiraError(res);
     const body = (await res.json()) as { issues: RawIssue[]; nextPageToken?: string; isLast?: boolean };
     out.push(...body.issues);
     nextPageToken = body.isLast ? undefined : body.nextPageToken;
