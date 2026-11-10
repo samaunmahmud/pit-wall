@@ -4,7 +4,7 @@ import type { Failure, Result } from '../domain/failure';
 import { JiraRequestError } from '../jira/client';
 import { writeRaceReport } from '../llm/raceEngineer';
 import { getRaceState, runStrategy } from '../raceService';
-import { getRaceConfig, saveRaceConfig, trackProject } from '../storage/snapshots';
+import { getRaceConfig, getRecentSnapshots, saveRaceConfig, trackProject } from '../storage/snapshots';
 
 const resolver = new Resolver();
 
@@ -47,6 +47,11 @@ define('getRaceState', async ({ payload, context }) => {
   // Tracking is housekeeping: a storage hiccup must not cost the user their race view.
   await trackProject(projectKey).catch((err) => console.error(`Tracking ${projectKey} failed`, err));
   return state;
+});
+
+/** Daily history for sparklines. The UI joins it with the cars it already has (domain/trends). */
+define('getSnapshots', async ({ payload, context }) => {
+  return getRecentSnapshots(projectKeyFrom(context, payload));
 });
 
 define('simulate', async ({ payload, context }) => {

@@ -3,12 +3,13 @@ import { isFailureCode, type FailureCode, type Result } from '@domain/failure';
 import {
   MOCK_DATA_SCENARIOS,
   buildMockRace,
+  buildMockSnapshots,
   mockRaceConfig,
   mockStrategyContext,
   type MockDataScenario,
 } from '@domain/mockRace';
 import { simulateStrategy } from '@domain/strategy';
-import type { RaceConfig, RaceState, StrategyResult, StrategyScenario } from '@domain/types';
+import type { CarTelemetry, RaceConfig, RaceState, StrategyResult, StrategyScenario, TelemetrySnapshot } from '@domain/types';
 
 /**
  * One API for the UI. Inside Jira (Forge iframe) it calls the resolvers;
@@ -78,6 +79,12 @@ const currentMockConfig = () => (mockConfig ??= mockRaceConfig());
 export async function fetchRaceState(): Promise<RaceState> {
   if (!inForge) return mock(() => buildMockRace(new Date(), currentMockConfig(), mockData()));
   return call<RaceState>('getRaceState');
+}
+
+/** Up to two weeks of daily telemetry. Mock mode derives it from the cars on screen. */
+export async function fetchSnapshots(cars: CarTelemetry[]): Promise<TelemetrySnapshot[]> {
+  if (!inForge) return mock(() => buildMockSnapshots(cars, new Date(), mockData()));
+  return call<TelemetrySnapshot[]>('getSnapshots');
 }
 
 export async function fetchStrategy(scenario: StrategyScenario): Promise<StrategyResult> {

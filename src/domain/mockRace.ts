@@ -1,7 +1,7 @@
 import { createRng, weeklyThroughputFrom } from './forecast';
 import { assembleRaceState } from './race';
 import type { StrategyContext } from './strategy';
-import type { Epic, RaceConfig, RaceState, WorkItem } from './types';
+import type { CarTelemetry, Epic, RaceConfig, RaceState, TelemetrySnapshot, WorkItem } from './types';
 
 /**
  * Deterministic fake race for local UI development (outside Jira) and tests.
@@ -159,4 +159,43 @@ export function mockStrategyContext(now = new Date(), config?: RaceConfig, scena
     startDate: now.toISOString(),
     targetDate: cfg.targetDate,
   };
+}
+
+/** Mock scenarios with no daily history to draw (the race has barely started or is empty). */
+const NO_SNAPSHOT_SCENARIOS: readonly MockDataScenario[] = ['no_epics', 'no_work', 'no_history'];
+
+/**
+ * Two weeks of fake daily snapshots that walk back from the current cars, so
+ * sparklines and trend arrows can be designed locally. Deterministic per car;
+ * the troubled epics (PIT-2, PIT-4) wear their tyres fast, the rest drift.
+ * One day is missing, as happens when the scheduled job skips a run.
+ */
+export function buildMockSnapshots(
+  cars: CarTelemetry[],
+  now = new Date(),
+  scenario: MockDataScenario = 'normal',
+): TelemetrySnapshot[] {
+  if (NO_SNAPSHOT_SCENARIOS.includes(scenario)) return [];
+  const DAY = 86_400_000;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  // Points of tyre wear gained per day: the story the trend arrows should tell.
+  const slopeFor = (c: CarTelemetry) => (c.tyreWear >= 60 ? 4.5 : c.tyreWear >= 35 ? 2 : -0.8);
+  const out: TelemetrySnapshot[] = [];
+  for (let back = 13; back >= 1; back--) {
+    if (back === 6) continue;
+    const date = new Date(now.getTime() - back * DAY).toISOString().slice(0, 10);
+    const snapCars = cars.map((c, idx): CarTelemetry => {
+      const rng = createRng(1000 + idx * 37 + back);
+      const wobble = (rng() - 0.5) * 6;
+      return {
+        ...c,
+        progress: clamp(c.progress - back * (0.012 + idx * 0.002), 0, 1),
+        pace: clamp(c.pace + (rng() - 0.5) * 0.12 + slopeFor(c) * back * 0.01, 0, 3),
+        tyreWear: Math.round(clamp(c.tyreWear - slopeFor(c) * back + wobble, 0, 100)),
+        engineTemp: Math.round(clamp(c.engineTemp + (rng() - 0.5) * 10, 0, 100)),
+      };
+    });
+    out.push({ date, projectKey: 'PIT', cars: snapCars, remaining: 0, doneThisWeek: 0 });
+  }
+  return out;
 }

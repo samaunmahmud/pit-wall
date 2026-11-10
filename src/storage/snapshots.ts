@@ -1,22 +1,16 @@
 import { kvs } from '@forge/kvs';
 import { defaultRaceConfig } from '../domain/config';
 import { isProjectKey, withTrackedProject } from '../domain/tracking';
-import type { CarTelemetry, RaceConfig } from '../domain/types';
+import { trendWindow } from '../domain/trends';
+import type { RaceConfig, TelemetrySnapshot } from '../domain/types';
 
 export type { RaceConfig };
+export type Snapshot = TelemetrySnapshot;
 
 /**
  * Daily telemetry snapshots, so we can draw trends ("tyre wear rising for 3 days")
  * and later calibrate forecasts against what actually happened.
  */
-
-export interface Snapshot {
-  date: string; // YYYY-MM-DD
-  projectKey: string;
-  cars: CarTelemetry[];
-  remaining: number;
-  doneThisWeek: number;
-}
 
 const snapKey = (projectKey: string, date: string) => `snap:${projectKey}:${date}`;
 const configKey = (projectKey: string) => `config:${projectKey}`;
@@ -28,6 +22,12 @@ export async function saveSnapshot(s: Snapshot): Promise<void> {
 
 export async function getSnapshot(projectKey: string, date: string): Promise<Snapshot | undefined> {
   return (await kvs.get(snapKey(projectKey, date))) as Snapshot | undefined;
+}
+
+/** Snapshots stored for the trend window ending today; days with none are skipped. */
+export async function getRecentSnapshots(projectKey: string, now: Date = new Date()): Promise<Snapshot[]> {
+  const found = await Promise.all(trendWindow(now).map((date) => getSnapshot(projectKey, date)));
+  return found.filter((s): s is Snapshot => !!s && Array.isArray(s.cars));
 }
 
 export async function getRaceConfig(projectKey: string): Promise<RaceConfig> {

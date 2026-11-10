@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { hasReliableForecast } from '@domain/readiness';
-import type { RaceState, StrategyResult } from '@domain/types';
-import { asPitWallError, fetchRaceState, type PitWallError } from './api';
+import { buildTrends } from '@domain/trends';
+import type { RaceState, StrategyResult, TelemetrySnapshot } from '@domain/types';
+import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
 import { FailureScreen } from './components/FailureScreen';
 import { ForecastPanel } from './components/ForecastPanel';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
@@ -19,6 +20,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [strategy, setStrategy] = useState<StrategyResult | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [snapshots, setSnapshots] = useState<TelemetrySnapshot[] | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -32,6 +34,28 @@ export default function App() {
   }, []);
 
   useEffect(load, [load]);
+
+  // History is a nice-to-have: load it after the race, and if it fails show no trends
+  // rather than an error screen.
+  useEffect(() => {
+    if (!race) return;
+    let live = true;
+    setSnapshots(null);
+    fetchSnapshots(race.cars)
+      .then((s) => live && setSnapshots(s))
+      .catch((e) => {
+        console.warn('Trend history unavailable', e);
+        if (live) setSnapshots([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [race]);
+
+  const trends = useMemo(
+    () => (race && snapshots ? buildTrends(snapshots, race.cars, new Date(race.generatedAt)) : undefined),
+    [race, snapshots],
+  );
 
   const closeSetup = useCallback(() => setSetupOpen(false), []);
   const onSetupSaved = useCallback(() => {
@@ -56,7 +80,7 @@ export default function App() {
         <>
           <NoticeStrip notices={race.notices} />
           <main className="grid">
-            <TimingTower cars={race.cars} selected={selected} onSelect={setSelected} />
+            <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} />
             <Track cars={race.cars} selected={selected} onSelect={setSelected} />
             <RadioFeed calls={race.radio} />
             <ForecastPanel

@@ -46,6 +46,15 @@ export interface CarTelemetry {
   state: 'green' | 'amber' | 'red';
 }
 
+/** One stored day of telemetry, written by the daily snapshot trigger. */
+export interface TelemetrySnapshot {
+  date: string; // YYYY-MM-DD (UTC)
+  projectKey: string;
+  cars: CarTelemetry[];
+  remaining: number;
+  doneThisWeek: number;
+}
+
 export interface ForecastInput {
   /** Items completed per week, oldest first. */
   weeklyThroughput: number[];
