@@ -1,5 +1,6 @@
 import { kvs } from '@forge/kvs';
 import { defaultRaceConfig } from '../domain/config';
+import { isProjectKey, withTrackedProject } from '../domain/tracking';
 import type { CarTelemetry, RaceConfig } from '../domain/types';
 
 export type { RaceConfig };
@@ -36,10 +37,19 @@ export async function getRaceConfig(projectKey: string): Promise<RaceConfig> {
 
 export async function saveRaceConfig(config: RaceConfig): Promise<void> {
   await kvs.set(configKey(config.projectKey), config);
-  const tracked = ((await kvs.get(TRACKED)) as string[] | undefined) ?? [];
-  if (!tracked.includes(config.projectKey)) await kvs.set(TRACKED, [...tracked, config.projectKey]);
+  await trackProject(config.projectKey);
+}
+
+/**
+ * Adds the project to the daily snapshot list. Costs one read when it is
+ * already tracked, so it is safe to call on every page open.
+ */
+export async function trackProject(projectKey: string): Promise<void> {
+  const next = withTrackedProject(await kvs.get(TRACKED), projectKey);
+  if (next) await kvs.set(TRACKED, next);
 }
 
 export async function getTrackedProjects(): Promise<string[]> {
-  return ((await kvs.get(TRACKED)) as string[] | undefined) ?? [];
+  const stored = await kvs.get(TRACKED);
+  return Array.isArray(stored) ? stored.filter(isProjectKey) : [];
 }

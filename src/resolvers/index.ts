@@ -4,7 +4,7 @@ import type { Failure, Result } from '../domain/failure';
 import { JiraRequestError } from '../jira/client';
 import { writeRaceReport } from '../llm/raceEngineer';
 import { getRaceState, runStrategy } from '../raceService';
-import { getRaceConfig, saveRaceConfig } from '../storage/snapshots';
+import { getRaceConfig, saveRaceConfig, trackProject } from '../storage/snapshots';
 
 const resolver = new Resolver();
 
@@ -41,7 +41,12 @@ function projectKeyFrom(context: any, payload: any): string {
 }
 
 define('getRaceState', async ({ payload, context }) => {
-  return getRaceState(projectKeyFrom(context, payload));
+  const projectKey = projectKeyFrom(context, payload);
+  const state = await getRaceState(projectKey);
+  // Only after a successful load, so a project the user can't see is never tracked.
+  // Tracking is housekeeping: a storage hiccup must not cost the user their race view.
+  await trackProject(projectKey).catch((err) => console.error(`Tracking ${projectKey} failed`, err));
+  return state;
 });
 
 define('simulate', async ({ payload, context }) => {
