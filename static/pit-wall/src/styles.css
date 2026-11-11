@@ -296,3 +296,30 @@ button { font: inherit; color: inherit; }
 .car:focus-visible .car-dot { stroke: var(--telemetry); stroke-width: 3; }
 .car:focus-visible .car-label { fill: var(--telemetry); }
 
+/* ---------- Loading skeleton ---------- */
+.loading-label { font: 600 11px var(--mono); letter-spacing: 0.2em; color: var(--telemetry); }
+.skeleton-line, .skeleton-block {
+  border-radius: 2px; margin: 10px 0;
+  background: linear-gradient(90deg, var(--carbon-2) 0%, var(--carbon-3) 50%, var(--carbon-2) 100%);
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+}
+.skeleton-line { height: 12px; }
+.skeleton-block { height: 240px; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 900px) {
+  .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
+  .topbar-stats { flex-wrap: wrap; gap: 12px 16px; }
+  .stat { align-items: flex-start; }
+}
+@media (max-width: 520px) {
+  .grid { padding: 8px; gap: 8px; }
+  .tower-head, .tower-row { grid-template-columns: 22px 1fr 36px 36px 46px 40px; gap: 5px; }
+  .setup-summary { grid-template-columns: 1fr; }
+}
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

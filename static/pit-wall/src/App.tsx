@@ -5,6 +5,7 @@ import { buildTrends } from '@domain/trends';
 import type { RaceState, StrategyResult, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
 import { FailureScreen } from './components/FailureScreen';
+import { LoadingWall } from './components/LoadingWall';
 import { ForecastPanel } from './components/ForecastPanel';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
 import { RadioFeed } from './components/RadioFeed';
@@ -73,7 +74,7 @@ export default function App() {
   }, [load]);
 
   if (error) return <FailureScreen error={error} retrying={loading} onRetry={load} />;
-  if (!race) return <div className="splash" role="status">ACQUIRING TELEMETRY…</div>;
+  if (!race) return <LoadingWall />;
 
   const blocking = race.notices.find((n) => n.severity === 'blocking');
   const reliable = hasReliableForecast(race.notices);
