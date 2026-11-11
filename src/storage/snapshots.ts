@@ -1,5 +1,5 @@
 import { kvs } from '@forge/kvs';
-import { defaultRaceConfig } from '../domain/config';
+import { normalizeRaceConfig } from '../domain/config';
 import { isProjectKey, withTrackedProject } from '../domain/tracking';
 import { trendWindow } from '../domain/trends';
 import type { RaceConfig, TelemetrySnapshot } from '../domain/types';
@@ -31,8 +31,7 @@ export async function getRecentSnapshots(projectKey: string, now: Date = new Dat
 }
 
 export async function getRaceConfig(projectKey: string): Promise<RaceConfig> {
-  const stored = (await kvs.get(configKey(projectKey))) as RaceConfig | undefined;
-  return stored ?? defaultRaceConfig(projectKey);
+  return normalizeRaceConfig(await kvs.get(configKey(projectKey)), projectKey);
 }
 
 export async function saveRaceConfig(config: RaceConfig): Promise<void> {

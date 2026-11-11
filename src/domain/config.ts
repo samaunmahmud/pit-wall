@@ -1,3 +1,4 @@
+import { DEFAULT_BLOCKED_RULES, cleanTerms, validateBlockedRules } from './blocked';
 import type { RaceConfig } from './types';
 
 /**
@@ -11,7 +12,7 @@ export const THROUGHPUT_WEEKS_MAX = 52;
 /** Matches the forecast horizon (monteCarloForecast maxWeeks). */
 export const MAX_RACE_WEEKS = 104;
 
-export type ConfigField = 'raceStart' | 'targetDate' | 'throughputWeeks';
+export type ConfigField = 'raceStart' | 'targetDate' | 'throughputWeeks' | 'blockedStatuses' | 'blockedLabels';
 export type ConfigErrors = Partial<Record<ConfigField, string>>;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,6 +33,26 @@ export function defaultRaceConfig(projectKey: string, now: Date = new Date()): R
     raceStart: isoDay(now.getTime() - 28 * DAY_MS),
     targetDate: isoDay(now.getTime() + 42 * DAY_MS),
     throughputWeeks: 12,
+    blockedStatuses: [...DEFAULT_BLOCKED_RULES.statuses],
+    blockedLabels: [...DEFAULT_BLOCKED_RULES.labels],
+  };
+}
+
+/**
+ * Fills in anything a stored config is missing. Configs saved before a field
+ * existed (e.g. the blocked rules) keep working with that field's default.
+ */
+export function normalizeRaceConfig(stored: unknown, projectKey: string, now: Date = new Date()): RaceConfig {
+  const base = defaultRaceConfig(projectKey, now);
+  if (!stored || typeof stored !== 'object') return base;
+  const s = stored as Record<string, unknown>;
+  return {
+    projectKey,
+    raceStart: isIsoDate(s.raceStart) ? s.raceStart : base.raceStart,
+    targetDate: isIsoDate(s.targetDate) ? s.targetDate : base.targetDate,
+    throughputWeeks: typeof s.throughputWeeks === 'number' ? s.throughputWeeks : base.throughputWeeks,
+    blockedStatuses: Array.isArray(s.blockedStatuses) ? cleanTerms(s.blockedStatuses) : base.blockedStatuses,
+    blockedLabels: Array.isArray(s.blockedLabels) ? cleanTerms(s.blockedLabels) : base.blockedLabels,
   };
 }
 
@@ -49,6 +70,9 @@ export function validateRaceConfig(c: Partial<RaceConfig>): ConfigErrors {
   if (typeof w !== 'number' || !Number.isInteger(w) || w < THROUGHPUT_WEEKS_MIN || w > THROUGHPUT_WEEKS_MAX) {
     errors.throughputWeeks = `Use a whole number of weeks from ${THROUGHPUT_WEEKS_MIN} to ${THROUGHPUT_WEEKS_MAX}.`;
   }
+  const blocked = validateBlockedRules({ statuses: c.blockedStatuses ?? [], labels: c.blockedLabels ?? [] });
+  if (blocked.statuses) errors.blockedStatuses = blocked.statuses;
+  if (blocked.labels) errors.blockedLabels = blocked.labels;
   return errors;
 }
 
@@ -65,5 +89,7 @@ export function mergeRaceConfig(base: RaceConfig, patch: unknown): RaceConfig {
     raceStart: typeof p.raceStart === 'string' ? p.raceStart : base.raceStart,
     targetDate: typeof p.targetDate === 'string' ? p.targetDate : base.targetDate,
     throughputWeeks: p.throughputWeeks === undefined ? base.throughputWeeks : Number(p.throughputWeeks),
+    blockedStatuses: Array.isArray(p.blockedStatuses) ? cleanTerms(p.blockedStatuses) : base.blockedStatuses,
+    blockedLabels: Array.isArray(p.blockedLabels) ? cleanTerms(p.blockedLabels) : base.blockedLabels,
   };
 }

@@ -153,3 +153,39 @@ describe('describeReport', () => {
     expect(line).not.toMatch(/Secret|user-123|PIT-1\b/);
   });
 });
+
+describe('blocked detection with race-setup rules', () => {
+  const H = (created: string, field: string, fromString: string | null, toString: string | null) => ({
+    created,
+    items: [{ field, fromString, toString }],
+  });
+
+  it('dates a blocked label from when it was added, not later label edits', () => {
+    const raw = issue({ labels: ['blocked', 'frontend'] }, {
+      histories: [
+        H('2026-10-20T09:00:00.000+0000', 'labels', '', 'blocked'),
+        H('2026-10-25T09:00:00.000+0000', 'labels', 'blocked', 'blocked frontend'),
+      ],
+    });
+    expect(toWorkItem(raw, emptyReport(), NOW).blockedSince).toBe('2026-10-20T09:00:00.000+0000');
+  });
+
+  it('uses custom statuses and labels', () => {
+    const rules = { statuses: ['On hold'], labels: ['waiting-on-vendor'] };
+    const held = issue({ status: { name: 'On Hold', statusCategory: { key: 'indeterminate' } } }, {
+      histories: [H('2026-10-22T09:00:00.000+0000', 'status', 'In Progress', 'On Hold')],
+    });
+    expect(toWorkItem(held, emptyReport(), NOW, rules).blockedSince).toBe('2026-10-22T09:00:00.000+0000');
+    expect(toWorkItem(held, emptyReport(), NOW).blockedSince).toBeNull();
+
+    const vendor = issue({ labels: ['waiting-on-vendor'] });
+    expect(toWorkItem(vendor, emptyReport(), NOW, rules).blockedSince).not.toBeNull();
+    expect(toWorkItem(issue({ labels: ['blocked'] }), emptyReport(), NOW, rules).blockedSince).toBeNull();
+  });
+
+  it('counts nothing as blocked with empty rules', () => {
+    const report = emptyReport();
+    toWorkItem(issue({ labels: ['blocked'], status: { name: 'Blocked' } }), report, NOW, { statuses: [], labels: [] });
+    expect(report.blocked).toBe(0);
+  });
+});

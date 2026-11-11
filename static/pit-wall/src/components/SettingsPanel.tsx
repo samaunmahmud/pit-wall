@@ -6,6 +6,7 @@ import {
   isIsoDate,
   validateRaceConfig,
 } from '@domain/config';
+import { formatTerms, parseTerms } from '@domain/blocked';
 import type { RaceConfig } from '@domain/types';
 import { FAILURE_COPY } from '@domain/failure';
 import { asPitWallError, fetchConfig, saveConfig } from '../api';
@@ -25,12 +26,19 @@ export function SettingsPanel({ onClose, onSaved }: {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Raw text of the comma lists, so a half-typed "On hold, " isn't tidied away mid-keystroke.
+  const [terms, setTerms] = useState({ statuses: '', labels: '' });
   const firstField = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLElement>(null);
   const loaded = draft !== null;
 
   useEffect(() => {
-    fetchConfig().then(setDraft).catch((e) => setLoadError(message(e)));
+    fetchConfig()
+      .then((c) => {
+        setDraft(c);
+        setTerms({ statuses: formatTerms(c.blockedStatuses), labels: formatTerms(c.blockedLabels) });
+      })
+      .catch((e) => setLoadError(message(e)));
   }, []);
 
   useEffect(() => {
@@ -64,8 +72,8 @@ export function SettingsPanel({ onClose, onSaved }: {
     setBusy(true);
     setSaveError(null);
     try {
-      const { raceStart, targetDate, throughputWeeks } = draft;
-      onSaved(await saveConfig({ raceStart, targetDate, throughputWeeks }));
+      const { raceStart, targetDate, throughputWeeks, blockedStatuses, blockedLabels } = draft;
+      onSaved(await saveConfig({ raceStart, targetDate, throughputWeeks, blockedStatuses, blockedLabels }));
     } catch (err) {
       setSaveError(message(err));
     } finally {
@@ -137,6 +145,52 @@ export function SettingsPanel({ onClose, onSaved }: {
                   onChange={(e) => update({ throughputWeeks: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
                   aria-describedby={describedBy}
                   aria-invalid={!!errors.throughputWeeks}
+                />
+              )}
+            </Field>
+
+            <Field
+              label="BLOCKED STATUSES"
+              hint="Comma-separated. A status counts as blocked if its name contains any of these, e.g. Blocked, On hold."
+              error={errors.blockedStatuses}
+            >
+              {(id, describedBy) => (
+                <input
+                  id={id}
+                  type="text"
+                  value={terms.statuses}
+                  placeholder="Blocked, On hold"
+                  onChange={(e) => {
+                    setTerms((t) => ({ ...t, statuses: e.target.value }));
+                    update({ blockedStatuses: parseTerms(e.target.value) });
+                  }}
+                  aria-describedby={describedBy}
+                  aria-invalid={!!errors.blockedStatuses}
+                />
+              )}
+            </Field>
+
+            <Field
+              label="BLOCKED LABELS"
+              hint={
+                draft.blockedStatuses.length === 0 && draft.blockedLabels.length === 0
+                  ? 'Both lists are empty, so nothing will count as blocked and tyre wear ignores blockers.'
+                  : 'Comma-separated Jira labels, matched exactly, e.g. blocked, waiting-on-vendor.'
+              }
+              error={errors.blockedLabels}
+            >
+              {(id, describedBy) => (
+                <input
+                  id={id}
+                  type="text"
+                  value={terms.labels}
+                  placeholder="blocked"
+                  onChange={(e) => {
+                    setTerms((t) => ({ ...t, labels: e.target.value }));
+                    update({ blockedLabels: parseTerms(e.target.value) });
+                  }}
+                  aria-describedby={describedBy}
+                  aria-invalid={!!errors.blockedLabels}
                 />
               )}
             </Field>

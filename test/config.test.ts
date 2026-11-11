@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { defaultRaceConfig, hasErrors, isIsoDate, mergeRaceConfig, validateRaceConfig } from '../src/domain/config';
+import { defaultRaceConfig, hasErrors, isIsoDate, mergeRaceConfig, normalizeRaceConfig, validateRaceConfig } from '../src/domain/config';
 import { buildMockRace, mockRaceConfig } from '../src/domain/mockRace';
 import type { RaceConfig } from '../src/domain/types';
 
 const now = new Date('2026-11-08T12:00:00Z');
-const valid: RaceConfig = { projectKey: 'PIT', raceStart: '2026-10-01', targetDate: '2026-12-20', throughputWeeks: 12 };
+const valid: RaceConfig = {
+  projectKey: 'PIT',
+  raceStart: '2026-10-01',
+  targetDate: '2026-12-20',
+  throughputWeeks: 12,
+  blockedStatuses: ['Blocked'],
+  blockedLabels: ['blocked'],
+};
 
 describe('isIsoDate', () => {
   it('accepts real calendar dates only', () => {
@@ -19,7 +26,14 @@ describe('isIsoDate', () => {
 describe('defaultRaceConfig', () => {
   it('is a valid 10-week race, 4 weeks in', () => {
     const c = defaultRaceConfig('PIT', now);
-    expect(c).toEqual({ projectKey: 'PIT', raceStart: '2026-10-11', targetDate: '2026-12-20', throughputWeeks: 12 });
+    expect(c).toEqual({
+      projectKey: 'PIT',
+      raceStart: '2026-10-11',
+      targetDate: '2026-12-20',
+      throughputWeeks: 12,
+      blockedStatuses: ['Blocked'],
+      blockedLabels: ['blocked'],
+    });
     expect(hasErrors(validateRaceConfig(c))).toBe(false);
   });
 });
@@ -71,5 +85,42 @@ describe('mock race honours the setup', () => {
     const loose = buildMockRace(now, { ...base, targetDate: '2027-06-01' });
     expect(tight.forecast.targetDate).toBe('2026-11-22');
     expect(loose.forecast.onTimeProbability!).toBeGreaterThan(tight.forecast.onTimeProbability!);
+  });
+});
+
+describe('blocked rules in the race setup', () => {
+  it('merges cleaned lists and ignores non-arrays', () => {
+    const m = mergeRaceConfig(valid, { blockedStatuses: [' On hold ', 'on HOLD', '', 'Impeded'], blockedLabels: 'blocked' });
+    expect(m.blockedStatuses).toEqual(['On hold', 'Impeded']);
+    expect(m.blockedLabels).toEqual(['blocked']);
+  });
+
+  it('flags labels with spaces, over-long entries and too many entries', () => {
+    expect(validateRaceConfig({ ...valid, blockedLabels: ['waiting on vendor'] }).blockedLabels).toMatch(/spaces/);
+    expect(validateRaceConfig({ ...valid, blockedStatuses: ['x'.repeat(41)] }).blockedStatuses).toMatch(/40/);
+    const eleven = Array.from({ length: 11 }, (_, i) => `s${i}`);
+    expect(validateRaceConfig({ ...valid, blockedStatuses: eleven }).blockedStatuses).toMatch(/10/);
+  });
+
+  it('allows empty lists', () => {
+    expect(validateRaceConfig({ ...valid, blockedStatuses: [], blockedLabels: [] })).toEqual({});
+  });
+});
+
+describe('normalizeRaceConfig', () => {
+  it('gives configs saved before the blocked rules the defaults', () => {
+    const old = { projectKey: 'PIT', raceStart: '2026-10-01', targetDate: '2026-12-20', throughputWeeks: 8 };
+    expect(normalizeRaceConfig(old, 'PIT', now)).toEqual({ ...valid, throughputWeeks: 8 });
+  });
+
+  it('keeps an explicitly empty list and the requested project key', () => {
+    const c = normalizeRaceConfig({ ...valid, projectKey: 'OTHER', blockedLabels: [] }, 'PIT', now);
+    expect(c.blockedLabels).toEqual([]);
+    expect(c.projectKey).toBe('PIT');
+  });
+
+  it('falls back to the default for nothing stored or garbage', () => {
+    expect(normalizeRaceConfig(undefined, 'PIT', now)).toEqual(defaultRaceConfig('PIT', now));
+    expect(normalizeRaceConfig({ raceStart: 'soon', throughputWeeks: 'x' }, 'PIT', now)).toEqual(defaultRaceConfig('PIT', now));
   });
 });

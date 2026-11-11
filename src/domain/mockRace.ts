@@ -1,3 +1,4 @@
+import { defaultRaceConfig } from './config';
 import { createRng, weeklyThroughputFrom } from './forecast';
 import { assembleRaceState } from './race';
 import type { StrategyContext } from './strategy';
@@ -122,7 +123,12 @@ function applyScenario(data: ReturnType<typeof buildMockData>, scenario: MockDat
 /** The setup the mock race starts with, before anything is edited. */
 export function mockRaceConfig(now = new Date()): RaceConfig {
   const { raceStart, targetDate } = buildMockData(now);
-  return { projectKey: 'PIT', raceStart: raceStart.slice(0, 10), targetDate: targetDate.slice(0, 10), throughputWeeks: 12 };
+  return {
+    ...defaultRaceConfig('PIT', now),
+    raceStart: raceStart.slice(0, 10),
+    targetDate: targetDate.slice(0, 10),
+    throughputWeeks: 12,
+  };
 }
 
 function mockInputs(now: Date, config?: RaceConfig, scenario: MockDataScenario = 'normal') {

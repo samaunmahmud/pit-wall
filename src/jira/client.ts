@@ -1,3 +1,4 @@
+import { DEFAULT_BLOCKED_RULES, type BlockedRules } from '../domain/blocked';
 import api, { route } from '@forge/api';
 import { failureCodeFromStatus, type FailureCode } from '../domain/failure';
 import type { Epic, WorkItem } from '../domain/types';
@@ -69,11 +70,15 @@ export async function fetchEpics(projectKey: string, as: Requester = 'user'): Pr
   return raw.map(toEpic);
 }
 
-export async function fetchWorkItems(projectKey: string, as: Requester = 'user'): Promise<WorkItem[]> {
+export async function fetchWorkItems(
+  projectKey: string,
+  as: Requester = 'user',
+  rules: BlockedRules = DEFAULT_BLOCKED_RULES,
+): Promise<WorkItem[]> {
   const raw = await searchJql(`project = "${projectKey}" AND issuetype != Epic ORDER BY created ASC`, as, true);
   const report = emptyReport();
   const now = new Date();
-  const items = raw.map((r) => toWorkItem(r, report, now));
+  const items = raw.map((r) => toWorkItem(r, report, now, rules));
   // Counts only, never issue content or people, so it is safe in forge logs.
   console.log(describeReport(projectKey, report));
   return items;

@@ -128,6 +128,10 @@ export interface RaceConfig {
   targetDate: string; // YYYY-MM-DD
   /** How many recent weeks of throughput feed the forecast. */
   throughputWeeks: number;
+  /** Status-name fragments that mean blocked (see domain/blocked). */
+  blockedStatuses: string[];
+  /** Labels that mean blocked. */
+  blockedLabels: string[];
 }
 
 export interface StrategyScenario {

@@ -1,3 +1,4 @@
+import { DEFAULT_BLOCKED_RULES, changelogLabels, labelsAreBlocked, statusIsBlocked, type BlockedRules } from '../domain/blocked';
 import type { Epic, StatusCategory, WorkItem } from '../domain/types';
 
 /**
@@ -67,20 +68,22 @@ function labelsOf(raw: RawIssue): string[] {
   return Array.isArray(raw.fields?.labels) ? raw.fields!.labels! : [];
 }
 
-/** Blocked detection is configurable later; for now: status name or a "blocked" label. */
-export function isBlocked(raw: RawIssue): boolean {
-  return /block/i.test(raw.fields?.status?.name ?? '') || labelsOf(raw).some((l) => l.toLowerCase() === 'blocked');
+/** Blocked = a status or label matching the project's race-setup rules. */
+export function isBlocked(raw: RawIssue, rules: BlockedRules = DEFAULT_BLOCKED_RULES): boolean {
+  return statusIsBlocked(rules, raw.fields?.status?.name) || labelsAreBlocked(rules, labelsOf(raw));
 }
 
-export function blockedSince(raw: RawIssue, fallback: string): string | null {
-  if (!isBlocked(raw)) return null;
-  // Most recent change that moved it into a blocked status or added the label.
+export function blockedSince(raw: RawIssue, fallback: string, rules: BlockedRules = DEFAULT_BLOCKED_RULES): string | null {
+  if (!isBlocked(raw, rules)) return null;
+  // Most recent change that moved it into a blocked status or added a blocked label.
   const hits = histories(raw)
     .filter((h) =>
       (h.items ?? []).some(
         (it) =>
-          (it.field === 'status' && /block/i.test(it.toString ?? '')) ||
-          (it.field === 'labels' && /blocked/i.test(it.toString ?? '')),
+          (it.field === 'status' && statusIsBlocked(rules, it.toString)) ||
+          (it.field === 'labels' &&
+            labelsAreBlocked(rules, changelogLabels(it.toString)) &&
+            !labelsAreBlocked(rules, changelogLabels(it.fromString))),
       ),
     )
     .map((h) => h.created)
@@ -113,7 +116,12 @@ export function toEpic(raw: RawIssue): Epic {
  * Maps one issue and records anything it had to guess in `report`.
  * `now` stands in for a missing created date so age maths stays finite.
  */
-export function toWorkItem(raw: RawIssue, report: MappingReport, now: Date = new Date()): WorkItem {
+export function toWorkItem(
+  raw: RawIssue,
+  report: MappingReport,
+  now: Date = new Date(),
+  rules: BlockedRules = DEFAULT_BLOCKED_RULES,
+): WorkItem {
   const f = raw.fields ?? {};
   report.issues++;
 
@@ -141,7 +149,7 @@ export function toWorkItem(raw: RawIssue, report: MappingReport, now: Date = new
   if (category !== 'done') resolved = null;
 
   if (!raw.changelog) report.noChangelog++;
-  const blocked = blockedSince(raw, createdIso);
+  const blocked = blockedSince(raw, createdIso, rules);
   if (blocked) report.blocked++;
   const reopens = reopenCount(raw);
   if (reopens > 0) report.reopened++;

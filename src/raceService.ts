@@ -20,10 +20,11 @@ function scopeGrowthPerWeek(items: WorkItem[], weeks: number, now = new Date()):
 }
 
 export async function loadRace(projectKey: string, as: Requester = 'user') {
-  const [config, epics, items] = await Promise.all([
-    getRaceConfig(projectKey),
+  // The blocked rules live in the config, so it loads before the issues are mapped.
+  const config = await getRaceConfig(projectKey);
+  const [epics, items] = await Promise.all([
     fetchEpics(projectKey, as),
-    fetchWorkItems(projectKey, as),
+    fetchWorkItems(projectKey, as, { statuses: config.blockedStatuses, labels: config.blockedLabels }),
   ]);
   const now = new Date();
   const throughput = weeklyThroughputFrom(
