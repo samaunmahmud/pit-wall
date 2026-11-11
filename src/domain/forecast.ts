@@ -13,12 +13,12 @@ export function createRng(seed: number): () => number {
 }
 
 /** Rounds x up or down at random in proportion to its fractional part, so averages are preserved. */
-function stochasticRound(x: number, rng: () => number): number {
+export function stochasticRound(x: number, rng: () => number): number {
   const floor = Math.floor(x);
   return floor + (rng() < x - floor ? 1 : 0);
 }
 
-function percentile(sorted: number[], p: number): number {
+export function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return Number.NaN;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1));
   return sorted[idx]!;
