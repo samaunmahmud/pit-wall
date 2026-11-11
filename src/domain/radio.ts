@@ -1,4 +1,5 @@
 import { riskScore } from './telemetry';
+import type { CarTrend, RaceTrends } from './trends';
 import type { CarTelemetry, DatedForecast, RadioCall } from './types';
 
 /**
@@ -63,4 +64,36 @@ export function generateRadioCalls(
     });
   }
   return calls;
+}
+
+/** At most this many tyre-trend calls, so history never drowns out the live calls. */
+export const MAX_TYRE_TREND_CALLS = 2;
+
+/**
+ * "Tyre wear rising" calls from the daily snapshot trends. Separate from
+ * generateRadioCalls because history loads after the race. Only rising wear
+ * over at least one real day is called, worst rise first.
+ */
+export function tyreTrendRadioCalls(cars: CarTelemetry[], trends: RaceTrends, now = new Date()): RadioCall[] {
+  const at = now.toISOString();
+  return cars
+    .map((car) => ({ car, trend: trends[car.epicKey] }))
+    .filter(
+      (x): x is { car: CarTelemetry; trend: CarTrend } =>
+        x.trend?.tyreDirection === 'rising' && x.trend.tyreSpanDays >= 1,
+    )
+    .sort((a, b) => b.trend.tyreDelta - a.trend.tyreDelta || a.car.epicKey.localeCompare(b.car.epicKey))
+    .slice(0, MAX_TYRE_TREND_CALLS)
+    .map(({ car, trend }) => {
+      const days = trend.tyreSpanDays;
+      return {
+        id: `radio-tyre-trend-${car.epicKey}`,
+        priority: 'warning' as const,
+        epicKey: car.epicKey,
+        createdAt: at,
+        message: `${car.name}: tyre wear up ${trend.tyreDelta} in ${days} day${days === 1 ? '' : 's'}, now ${Math.round(
+          car.tyreWear,
+        )}. Degradation building: check blockers, reopens and added scope.`,
+      };
+    });
 }

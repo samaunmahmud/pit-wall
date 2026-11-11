@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { tyreTrendRadioCalls } from '@domain/radio';
 import { hasReliableForecast } from '@domain/readiness';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, StrategyResult, TelemetrySnapshot } from '@domain/types';
@@ -57,6 +58,12 @@ export default function App() {
     [race, snapshots],
   );
 
+  // Trend calls arrive with the history, after the live calls they follow.
+  const radio = useMemo(
+    () => (race && trends ? [...race.radio, ...tyreTrendRadioCalls(race.cars, trends, new Date(race.generatedAt))] : race?.radio ?? []),
+    [race, trends],
+  );
+
   const closeSetup = useCallback(() => setSetupOpen(false), []);
   const onSetupSaved = useCallback(() => {
     // New dates change every forecast, so any open what-if result is stale.
@@ -82,7 +89,7 @@ export default function App() {
           <main className="grid">
             <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} />
             <Track cars={race.cars} selected={selected} onSelect={setSelected} />
-            <RadioFeed calls={race.radio} />
+            <RadioFeed calls={radio} />
             <ForecastPanel
               forecast={strategy?.scenario ?? race.forecast}
               compare={strategy ? strategy.baseline : undefined}
