@@ -290,6 +290,21 @@ button { font: inherit; color: inherit; }
 }
 .forecast-empty-title { font: 800 13px var(--mono); letter-spacing: 0.2em; color: var(--warn); }
 
+/* ---------- Debrief (modal) ---------- */
+.modal-wide { width: min(640px, 100%); }
+.segmented { display: flex; gap: 6px; margin-bottom: 12px; }
+.segmented .ghost-btn[aria-pressed="true"] { color: var(--telemetry); border-color: var(--telemetry); }
+.debrief-body { display: flex; flex-direction: column; gap: 10px; }
+.debrief-status { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+.debrief-text {
+  width: 100%; resize: vertical; background: var(--carbon-2); color: var(--text); color-scheme: dark;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 10px 12px;
+  font: 12px/1.5 var(--mono);
+}
+.debrief-text:focus-visible { outline: 2px solid var(--telemetry); outline-offset: 1px; }
+.debrief-source { margin: 0; font: 700 9px var(--mono); letter-spacing: 0.16em; }
+.tone-telemetry { color: var(--telemetry); } .tone-faint { color: var(--text-dim); }
+
 /* ---------- Keyboard focus ---------- */
 .tower-row:focus-visible { outline: 2px solid var(--telemetry); outline-offset: -2px; }
 .car { outline: none; }

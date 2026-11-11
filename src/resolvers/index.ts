@@ -77,7 +77,10 @@ define('saveConfig', async ({ payload, context }) => {
 define('raceReport', async ({ payload, context }) => {
   const state = await getRaceState(projectKeyFrom(context, payload));
   const text = await writeRaceReport(state);
-  return { text: text ?? state.radio.map((r) => r.message).join('\n') };
+  // `source` says whether the model answered, so a fallback is never mistaken for it.
+  return text
+    ? { text, source: 'llm' as const }
+    : { text: state.radio.map((r) => r.message).join('\n'), source: 'fallback' as const };
 });
 
 export const handler = resolver.getDefinitions();

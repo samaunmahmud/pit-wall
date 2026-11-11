@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { RaceState } from '@domain/types';
 
-export function TopBar({ race, reliable, onOpenSetup }: {
+export function TopBar({ race, reliable, onOpenSetup, onOpenDebrief }: {
   race: RaceState;
   /** False when there's no history to forecast from: show dashes, not a fake 0%. */
   reliable: boolean;
   onOpenSetup: () => void;
+  onOpenDebrief: () => void;
 }) {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
@@ -28,6 +29,9 @@ export function TopBar({ race, reliable, onOpenSetup }: {
         <Stat label="P85 FINISH" value={reliable ? race.forecast.p85Date : '—'} />
         <Stat label="ON-TIME" value={reliable ? `${pct}%` : '—'} tone={tone} />
         <Stat label="SESSION" value={clock.toLocaleTimeString('en-GB')} />
+        <button type="button" className="ghost-btn" onClick={onOpenDebrief} aria-haspopup="dialog">
+          DEBRIEF
+        </button>
         <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">
           RACE SETUP
         </button>

@@ -4,6 +4,7 @@ import { hasReliableForecast } from '@domain/readiness';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, StrategyResult, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
+import { DebriefPanel } from './components/DebriefPanel';
 import { FailureScreen } from './components/FailureScreen';
 import { LoadingWall } from './components/LoadingWall';
 import { ForecastPanel } from './components/ForecastPanel';
@@ -22,6 +23,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [strategy, setStrategy] = useState<StrategyResult | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [debriefOpen, setDebriefOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<TelemetrySnapshot[] | null>(null);
 
   const load = useCallback(() => {
@@ -66,6 +68,7 @@ export default function App() {
   );
 
   const closeSetup = useCallback(() => setSetupOpen(false), []);
+  const closeDebrief = useCallback(() => setDebriefOpen(false), []);
   const onSetupSaved = useCallback(() => {
     // New dates change every forecast, so any open what-if result is stale.
     setStrategy(null);
@@ -81,7 +84,12 @@ export default function App() {
 
   return (
     <div className="wall">
-      <TopBar race={race} reliable={reliable} onOpenSetup={() => setSetupOpen(true)} />
+      <TopBar
+        race={race}
+        reliable={reliable}
+        onOpenSetup={() => setSetupOpen(true)}
+        onOpenDebrief={() => setDebriefOpen(true)}
+      />
       {blocking ? (
         <EmptyGrid notice={blocking} onOpenSetup={() => setSetupOpen(true)} onRefresh={load} refreshing={loading} />
       ) : (
@@ -101,6 +109,7 @@ export default function App() {
         </>
       )}
       {setupOpen && <SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} />}
+      {debriefOpen && <DebriefPanel race={race} onClose={closeDebrief} />}
     </div>
   );
 }
