@@ -26,6 +26,7 @@ export function SettingsPanel({ onClose, onSaved }: {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const firstField = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLElement>(null);
   const loaded = draft !== null;
 
   useEffect(() => {
@@ -37,10 +38,19 @@ export function SettingsPanel({ onClose, onSaved }: {
   }, [loaded]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose();
+      if (e.key === 'Tab') trapTab(e, dialog.current);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
+
+  // Give focus back to whatever opened the dialog (the RACE SETUP button).
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => opener?.focus?.();
+  }, []);
 
   const errors = draft ? validateRaceConfig(draft) : {};
   const update = (patch: Partial<RaceConfig>) => {
@@ -65,7 +75,7 @@ export function SettingsPanel({ onClose, onSaved }: {
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <section className="panel modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+      <section ref={dialog} className="panel modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
         <div className="panel-title-row">
           <h2 id="setup-title" className="panel-title">RACE SETUP</h2>
           <button type="button" className="ghost-btn small" onClick={onClose} disabled={busy} aria-label="Close race setup">
@@ -183,4 +193,23 @@ function RaceSummary({ config, valid }: { config: RaceConfig; valid: boolean }) 
       </div>
     </dl>
   );
+}
+
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab and Shift+Tab cycling inside the open dialog. */
+function trapTab(e: KeyboardEvent, root: HTMLElement | null) {
+  if (!root) return;
+  const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
+  if (items.length === 0) return;
+  const first = items[0]!;
+  const last = items.at(-1)!;
+  const inside = root.contains(document.activeElement);
+  if (e.shiftKey && (document.activeElement === first || !inside)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+    e.preventDefault();
+    first.focus();
+  }
 }

@@ -11,6 +11,7 @@ function positionOf(t: number) {
   return { x: CX + RX * Math.cos(a), y: CY + RY * Math.sin(a) };
 }
 
+const STATE_TEXT = { green: 'on track', amber: 'watch', red: 'box' } as const;
 
 export function Track({ cars, selected, onSelect }: {
   cars: CarTelemetry[];
@@ -21,7 +22,7 @@ export function Track({ cars, selected, onSelect }: {
   return (
     <section className="panel track">
       <h2 className="panel-title">CIRCUIT · PROGRESS TO RELEASE</h2>
-      <svg viewBox={`0 0 ${W} ${H}`} className="track-svg" role="img" aria-label="Epics positioned by progress">
+      <svg viewBox={`0 0 ${W} ${H}`} className="track-svg" role="group" aria-label="Circuit: epics positioned by progress to release">
         <ellipse cx={CX} cy={CY} rx={RX + 14} ry={RY + 14} className="track-edge" />
         <ellipse cx={CX} cy={CY} rx={RX} ry={RY} className="track-surface" />
         <ellipse cx={CX} cy={CY} rx={RX - 14} ry={RY - 14} className="track-edge" />
@@ -40,7 +41,21 @@ export function Track({ cars, selected, onSelect }: {
           const c = byKey.get(slot.key)!;
           const isSel = selected === c.epicKey;
           return (
-            <g key={c.epicKey} className={`car car-${c.state}`} onClick={() => onSelect(c.epicKey)}>
+            <g
+              key={c.epicKey}
+              className={`car car-${c.state}`}
+              onClick={() => onSelect(c.epicKey)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelect(c.epicKey);
+                }
+              }}
+              tabIndex={0}
+              role="button"
+              aria-pressed={isSel}
+              aria-label={`${c.epicKey} ${c.name}: ${Math.round(c.progress * 100)}% done, ${STATE_TEXT[c.state]}`}
+            >
               <title>{`${c.epicKey} ${c.name}: ${Math.round(c.progress * 100)}% done`}</title>
               {isSel && <circle cx={slot.x} cy={slot.y} r={16} className="car-halo" />}
               <circle cx={slot.x} cy={slot.y} r={9} className="car-dot" />

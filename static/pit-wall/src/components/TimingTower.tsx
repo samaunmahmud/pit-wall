@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { describeTyreTrend, type CarTrend, type RaceTrends } from '@domain/trends';
 import type { CarTelemetry } from '@domain/types';
 import { Sparkline } from './Sparkline';
@@ -12,13 +13,30 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
   const selectedCar = cars.find((c) => c.epicKey === selected);
   const selectedTrend = selected ? trends?.[selected] : undefined;
 
+  // Arrow keys move along the tower and select as they go, like scrolling a timing screen.
+  const onKeyDown = (e: KeyboardEvent<HTMLOListElement>) => {
+    const rows = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.tower-row'));
+    const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    const next =
+      e.key === 'ArrowDown' ? Math.min(at + 1, rows.length - 1)
+      : e.key === 'ArrowUp' ? Math.max(at - 1, 0)
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? rows.length - 1
+      : null;
+    if (next === null) return;
+    e.preventDefault();
+    rows[next]!.focus();
+    onSelect(cars[next]!.epicKey);
+  };
+
   return (
     <section className="panel tower">
       <h2 className="panel-title">TIMING TOWER</h2>
       <div className="tower-head">
         <span>POS</span><span>EPIC</span><span>DONE</span><span>PACE</span><span>TYRE</span><span>TEMP</span>
       </div>
-      <ol className="tower-list">
+      <ol className="tower-list" onKeyDown={onKeyDown} aria-label="Epics by race position. Arrow keys move between them.">
         {cars.map((c, i) => (
           <li key={c.epicKey}>
             <button
@@ -34,10 +52,10 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
               <span className="mono">{Math.round(c.progress * 100)}%</span>
               <span className={`mono ${c.pace < 0.85 ? 'tone-warn' : ''}`}>{c.pace.toFixed(2)}</span>
               <span className="tyre-cell">
-                <Gauge value={c.tyreWear} />
+                <Gauge value={c.tyreWear} label="tyre wear" />
                 <TrendArrow trend={trends?.[c.epicKey]} />
               </span>
-              <Gauge value={c.engineTemp} />
+              <Gauge value={c.engineTemp} label="engine temp" />
             </button>
           </li>
         ))}
@@ -47,11 +65,12 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
   );
 }
 
-function Gauge({ value }: { value: number }) {
+function Gauge({ value, label }: { value: number; label: string }) {
   const tone = value >= 70 ? 'alert' : value >= 40 ? 'warn' : 'ok';
   return (
-    <span className="gauge" title={`${value}/100`}>
+    <span className="gauge" title={`${label} ${value}/100`}>
       <span className={`gauge-fill bg-${tone}`} style={{ width: `${value}%` }} />
+      <span className="sr-only">{`${label} ${value} of 100`}</span>
     </span>
   );
 }
