@@ -10,6 +10,7 @@ import { formatTerms, parseTerms } from '@domain/blocked';
 import type { RaceConfig } from '@domain/types';
 import { FAILURE_COPY } from '@domain/failure';
 import { asPitWallError, fetchConfig, saveConfig } from '../api';
+import { useDialog } from './useDialog';
 
 const DAY_MS = 86_400_000;
 /** Validation errors are already human-readable; everything else gets the standard copy. */
@@ -29,7 +30,7 @@ export function SettingsPanel({ onClose, onSaved }: {
   // Raw text of the comma lists, so a half-typed "On hold, " isn't tidied away mid-keystroke.
   const [terms, setTerms] = useState({ statuses: '', labels: '' });
   const firstField = useRef<HTMLInputElement>(null);
-  const dialog = useRef<HTMLElement>(null);
+  const dialog = useDialog<HTMLElement>(onClose, busy);
   const loaded = draft !== null;
 
   useEffect(() => {
@@ -44,21 +45,6 @@ export function SettingsPanel({ onClose, onSaved }: {
   useEffect(() => {
     if (loaded) firstField.current?.focus();
   }, [loaded]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
-      if (e.key === 'Tab') trapTab(e, dialog.current);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, busy]);
-
-  // Give focus back to whatever opened the dialog (the RACE SETUP button).
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    return () => opener?.focus?.();
-  }, []);
 
   const errors = draft ? validateRaceConfig(draft) : {};
   const update = (patch: Partial<RaceConfig>) => {
@@ -247,23 +233,4 @@ function RaceSummary({ config, valid }: { config: RaceConfig; valid: boolean }) 
       </div>
     </dl>
   );
-}
-
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
-
-/** Keeps Tab and Shift+Tab cycling inside the open dialog. */
-function trapTab(e: KeyboardEvent, root: HTMLElement | null) {
-  if (!root) return;
-  const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
-  if (items.length === 0) return;
-  const first = items[0]!;
-  const last = items.at(-1)!;
-  const inside = root.contains(document.activeElement);
-  if (e.shiftKey && (document.activeElement === first || !inside)) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
-    e.preventDefault();
-    first.focus();
-  }
 }
