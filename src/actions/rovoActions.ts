@@ -1,5 +1,6 @@
 import { FAILURE_COPY } from '../domain/failure';
 import { hasReliableForecast } from '../domain/readiness';
+import { buildStakeholderUpdate, renderStakeholderUpdate } from '../domain/stakeholderUpdate';
 import { JiraRequestError } from '../jira/client';
 import { getRaceState, getRiskRadar, runStrategy } from '../raceService';
 
@@ -88,4 +89,13 @@ export const simulateAction = (payload: ActionPayload) => guarded(async () => {
     baselineOnTime: result.baseline.onTimeProbability,
     scenarioOnTime: result.scenario.onTimeProbability,
   };
+});
+
+/**
+ * A ready-to-send status update. `text` is complete on its own; the agent may
+ * reword it for tone but the structured fields carry the numbers it must keep.
+ */
+export const draftUpdateAction = (payload: ActionPayload) => guarded(async () => {
+  const update = buildStakeholderUpdate(await getRaceState(requireProject(payload)));
+  return { ...update, text: renderStakeholderUpdate(update) };
 });

@@ -9,7 +9,7 @@ vi.mock('../src/raceService', async () => {
   return { getRaceState: fail, getRiskRadar: fail, runStrategy: fail };
 });
 
-const { forecastAction, riskAction, simulateAction } = await import('../src/actions/rovoActions');
+const { draftUpdateAction, forecastAction, riskAction, simulateAction } = await import('../src/actions/rovoActions');
 
 const WORDING = "Project not found, or you don't have access to it.";
 
@@ -19,7 +19,7 @@ describe('permission-denied wording', () => {
   });
 
   it('is what every Rovo action returns when Jira hides the project', async () => {
-    for (const action of [forecastAction, riskAction, simulateAction]) {
+    for (const action of [forecastAction, riskAction, simulateAction, draftUpdateAction]) {
       expect(await action({ projectKey: 'PIT' })).toEqual({
         error: { code: 'permission_denied', explanation: WORDING },
       });

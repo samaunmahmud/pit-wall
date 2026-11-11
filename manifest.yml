@@ -32,16 +32,20 @@ modules:
         user asks "what if", call simulate-strategy. Before any action that
         changes Jira, describe the change and ask the user to confirm. Never
         single out or rank individual people; talk about teams and work, not
-        performance of named individuals.
+        performance of named individuals. When asked for a status or
+        stakeholder update, call draft-update and keep its status, dates and
+        counts exactly; you may adjust tone and length, nothing else.
       conversationStarters:
         - Are we going to make the release date?
         - What's our biggest risk right now?
         - What happens if we cut the slowest epic?
         - Give me a race report for this release.
+        - Draft a status update for stakeholders.
       actions:
         - forecast-release
         - risk-radar
         - simulate-strategy
+        - draft-update
 
   action:
     - key: forecast-release
@@ -100,6 +104,21 @@ modules:
           required: false
           description: Percentage change in team throughput, e.g. 20 for +20%.
 
+    - key: draft-update
+      name: Draft stakeholder update
+      function: action-draft-update
+      actionVerb: GET
+      description: >-
+        Drafts a plain-language delivery status update for a Jira project:
+        status, forecast dates, progress, top risks and decisions needed.
+        Returns ready-to-send text plus the structured facts behind it.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. PIT.
+
   # ---------- Atlassian-hosted LLM (no data egress) ----------
   llm:
     - key: pit-wall-llm
@@ -121,6 +140,8 @@ modules:
       handler: index.riskAction
     - key: action-simulate
       handler: index.simulateAction
+    - key: action-draft-update
+      handler: index.draftUpdateAction
     - key: snapshot
       handler: index.snapshotTrigger
 
