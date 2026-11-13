@@ -1,5 +1,5 @@
 import { defaultRaceConfig } from './config';
-import { createRng, weeklyThroughputFrom } from './forecast';
+import { createRng, throughputWindowWeeks, weeklyThroughputFrom } from './forecast';
 import type { ActiveSprint } from './qualifying';
 import { assembleRaceState } from './race';
 import type { StrategyContext } from './strategy';
@@ -170,7 +170,7 @@ function mockInputs(now: Date, config?: RaceConfig, scenario: MockDataScenario =
   const cfg = config ?? mockRaceConfig(now);
   const throughput = weeklyThroughputFrom(
     data.items.filter((i) => i.resolved).map((i) => i.resolved!),
-    cfg.throughputWeeks,
+    throughputWindowWeeks(data.items.map((i) => i.created), cfg.throughputWeeks, now),
     now,
   );
   return { ...data, cfg, throughput };

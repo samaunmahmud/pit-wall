@@ -125,3 +125,20 @@ export function weeklyThroughputFrom(resolvedDates: string[], weeks: number, now
   }
   return counts;
 }
+
+/**
+ * How many weeks of throughput to learn from: the race setup window, cut back
+ * to how long the project has had work in it. Weeks before the first item was
+ * created aren't weeks of zero output, they're weeks with no data; counting
+ * them as zeros makes a young project's forecast hopelessly pessimistic.
+ */
+export function throughputWindowWeeks(createdDates: string[], maxWeeks: number, now: Date = new Date()): number {
+  let first = Number.POSITIVE_INFINITY;
+  for (const iso of createdDates) {
+    const t = Date.parse(iso);
+    if (Number.isFinite(t) && t < first) first = t;
+  }
+  if (!Number.isFinite(first)) return maxWeeks;
+  const weeks = Math.ceil((now.getTime() - first) / (7 * DAY_MS));
+  return Math.min(maxWeeks, Math.max(1, weeks));
+}

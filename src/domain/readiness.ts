@@ -5,6 +5,8 @@ import type { Epic, RaceNotice, WorkItem } from './types';
  * Pure, so the UI, the resolvers and the Rovo actions all report the same thing.
  */
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 /** Fewer active weeks than this and the forecast is shown, but flagged low-confidence. */
 export const MIN_ACTIVE_WEEKS = 3;
 
@@ -53,14 +55,17 @@ export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNo
       code: 'no_history',
       severity: 'warning',
       title: 'NO LAP TIMES YET',
-      detail: `Nothing was completed in the last ${weeks} weeks, so there's no pace to forecast from. The finish forecast appears once work starts closing, or widen the throughput window in race setup.`,
+      detail: `Nothing was completed in the last ${plural(weeks, 'week')}, so there's no pace to forecast from. The finish forecast appears once work starts closing, or widen the throughput window in race setup.`,
     });
   } else if (activeWeeks < MIN_ACTIVE_WEEKS) {
     notices.push({
       code: 'thin_history',
       severity: 'warning',
       title: 'LOW-CONFIDENCE FORECAST',
-      detail: `Only ${activeWeeks} of the last ${weeks} weeks had completed work. Treat the dates as rough until more laps are in.`,
+      detail:
+        activeWeeks === weeks
+          ? `This project only has ${plural(weeks, 'week')} of history so far. Treat the dates as rough until more laps are in.`
+          : `Only ${activeWeeks} of the last ${plural(weeks, 'week')} had completed work. Treat the dates as rough until more laps are in.`,
     });
   }
 

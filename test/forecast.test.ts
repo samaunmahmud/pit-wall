@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monteCarloForecast, toDatedForecast, weeklyThroughputFrom } from '../src/domain/forecast';
+import { monteCarloForecast, throughputWindowWeeks, toDatedForecast, weeklyThroughputFrom } from '../src/domain/forecast';
 
 describe('monteCarloForecast', () => {
   it('finishes immediately when nothing remains', () => {
@@ -57,5 +57,31 @@ describe('weeklyThroughputFrom', () => {
       now,
     );
     expect(counts).toEqual([0, 1, 2]);
+  });
+});
+
+describe('throughputWindowWeeks', () => {
+  const now = new Date('2026-11-13T12:00:00Z');
+
+  it('cuts the window back to the age of the project', () => {
+    // First item five days old: one week of history, not eleven empty weeks plus one.
+    expect(throughputWindowWeeks(['2026-11-08T09:00:00Z', '2026-11-10T09:00:00Z'], 12, now)).toBe(1);
+    expect(throughputWindowWeeks(['2026-10-20T09:00:00Z'], 12, now)).toBe(4);
+  });
+
+  it('never exceeds the race setup window', () => {
+    expect(throughputWindowWeeks(['2025-01-01T00:00:00Z'], 12, now)).toBe(12);
+  });
+
+  it('keeps the setup window when there are no usable dates', () => {
+    expect(throughputWindowWeeks([], 12, now)).toBe(12);
+    expect(throughputWindowWeeks(['not a date'], 12, now)).toBe(12);
+  });
+
+  it('gives a young project a forecast that matches its real pace', () => {
+    const created = ['2026-11-02T00:00:00Z']; // 11.5 days old: two weeks
+    const resolved = ['2026-11-12T00:00:00Z', '2026-11-11T00:00:00Z', '2026-11-04T00:00:00Z', '2026-11-03T00:00:00Z'];
+    const weeks = throughputWindowWeeks(created, 12, now);
+    expect(weeklyThroughputFrom(resolved, weeks, now)).toEqual([2, 2]);
   });
 });

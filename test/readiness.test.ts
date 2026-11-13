@@ -53,6 +53,15 @@ describe('assessRace', () => {
     expect(hasReliableForecast(n)).toBe(true);
   });
 
+  it('words a young project as short history, not as idle weeks', () => {
+    const young = assessRace({ epics, items: [item()], throughput: [4] });
+    expect(codes(young)).toEqual(['thin_history']);
+    expect(young[0]!.detail).toMatch(/^This project only has 1 week of history so far\./);
+    const patchy = assessRace({ epics, items: [item()], throughput: [0, 0, 0, 2, 3] });
+    expect(patchy[0]!.detail).toMatch(/^Only 2 of the last 5 weeks had completed work\./);
+    expect(assessRace({ epics, items: [item()], throughput: [0] })[0]!.detail).toContain('in the last 1 week,');
+  });
+
   it('is quiet with healthy history', () => {
     expect(assessRace({ epics, items: [item()], throughput: [2, 3, 1, 4] })).toEqual([]);
   });
