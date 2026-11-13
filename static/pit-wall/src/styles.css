@@ -381,3 +381,8 @@ button { font: inherit; color: inherit; }
 @media (max-width: 520px) { .field-pair { grid-template-columns: 1fr; } }
 .commit-tick.tick-start::after { left: 0; transform: none; }
 .commit-tick.tick-end::after { left: auto; right: 0; transform: none; }
+/* Phones: the chart gets the full width and the percentiles sit in a row beneath it. */
+@media (max-width: 520px) {
+  .forecast-body { flex-direction: column; align-items: stretch; }
+  .pctl { flex-direction: row; justify-content: space-between; min-width: 0; }
+}
