@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeQualifying, qualify } from '../src/domain/qualifying';
+import { buildQualifying, describeQualifying, pickCommitment, qualify } from '../src/domain/qualifying';
 
 describe('qualify', () => {
   it('is certain when steady throughput covers the commitment exactly', () => {
@@ -58,5 +58,88 @@ describe('describeQualifying', () => {
     expect(describeQualifying(qualify({ committed: 4, weeklyThroughput: [], days: 1 }))).toBe(
       "No completed work yet, so 4 items in 1 day can't be checked.",
     );
+  });
+});
+
+describe('pickCommitment', () => {
+  const NOW = new Date('2026-11-13T12:00:00Z');
+  const sprint = { name: 'PIT Sprint 7', endDate: '2026-11-19T17:00:00.000Z', total: 20, done: 6 };
+  const setup = { items: 12, days: 14 };
+
+  it('prefers the active sprint: what is left of it, in the days left', () => {
+    expect(pickCommitment(sprint, setup, NOW)).toEqual({
+      source: 'sprint',
+      label: 'PIT Sprint 7',
+      remaining: 14,
+      days: 7, // 6 days 5 hours, rounded up: today counts
+      endDate: '2026-11-19',
+      sprintTotal: 20,
+      sprintDone: 6,
+    });
+  });
+
+  it('falls back to the race setup number when there is no sprint', () => {
+    expect(pickCommitment(null, setup, NOW)).toEqual({
+      source: 'setup',
+      label: 'Next 14 days',
+      remaining: 12,
+      days: 14,
+      endDate: '2026-11-27',
+    });
+  });
+
+  it('falls back when the sprint end date is unreadable', () => {
+    expect(pickCommitment({ ...sprint, endDate: 'soon' }, setup, NOW)?.source).toBe('setup');
+  });
+
+  it('is null with no sprint and no setup number', () => {
+    expect(pickCommitment(null, { items: null, days: 14 }, NOW)).toBeNull();
+  });
+
+  it('treats an overdue sprint as zero days left and clamps bad counts', () => {
+    const c = pickCommitment({ ...sprint, endDate: '2026-11-10T00:00:00Z', done: 25 }, setup, NOW)!;
+    expect(c).toMatchObject({ days: 0, remaining: 0, sprintDone: 20 });
+  });
+});
+
+describe('buildQualifying', () => {
+  const NOW = new Date('2026-11-13T12:00:00Z');
+
+  it('runs the commitment through the simulation and summarises it', () => {
+    const c = pickCommitment({ name: 'Sprint 7', endDate: '2026-11-27T12:00:00Z', total: 20, done: 6 }, { items: null, days: 14 }, NOW);
+    const v = buildQualifying(c, [5, 5, 5])!;
+    expect(v).toMatchObject({ source: 'sprint', committed: 14, days: 14, verdict: 'overcommitted', confidentItems: 10, sprintTotal: 20 });
+    expect(v.summary).toBe('Sprint 7: Over-committed by 4. Only 0% chance of 14 items in 14 days; commit to 10.');
+  });
+
+  it('says so when the sprint is already finished', () => {
+    const c = pickCommitment({ name: 'Sprint 7', endDate: '2026-11-20T12:00:00Z', total: 8, done: 8 }, { items: null, days: 14 }, NOW);
+    expect(buildQualifying(c, [5])!).toMatchObject({ verdict: 'safe', summary: 'Sprint 7: everything committed is done.' });
+  });
+
+  it('says so when time has run out with work still open', () => {
+    const c = pickCommitment({ name: 'Sprint 7', endDate: '2026-11-12T12:00:00Z', total: 8, done: 5 }, { items: null, days: 14 }, NOW);
+    expect(buildQualifying(c, [5])!).toMatchObject({
+      verdict: 'overcommitted',
+      summary: 'Sprint 7: window has closed with 3 items still open.',
+    });
+  });
+
+  it('does not name a setup window in the summary', () => {
+    const v = buildQualifying(pickCommitment(null, { items: 10, days: 14 }, NOW), [5, 5])!;
+    expect(v.summary).toBe('Qualifying safe. 100% chance of finishing 10 items in 14 days.');
+  });
+
+  it('is null when nothing is committed', () => {
+    expect(buildQualifying(null, [5])).toBeNull();
+  });
+});
+
+describe('describeQualifying with patchy history', () => {
+  it('never tells a team to commit to zero', () => {
+    const r = qualify({ committed: 6, weeklyThroughput: [0, 0, 0, 0, 0, 10], days: 7, seed: 3 });
+    expect(r.confidentItems).toBe(0);
+    expect(describeQualifying(r)).not.toMatch(/commit to 0|0 is the safe number/);
+    expect(describeQualifying(r)).toContain('too uneven to name a safe number');
   });
 });

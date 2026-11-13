@@ -48,6 +48,7 @@ function race(cars: CarTelemetry[], onTime: number | undefined, notices: RaceSta
       targetDate: '2026-12-16',
       onTimeProbability: onTime,
     },
+    qualifying: null,
     radio: [],
     notices,
     source: 'mock',

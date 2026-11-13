@@ -11,6 +11,8 @@ const valid: RaceConfig = {
   throughputWeeks: 12,
   blockedStatuses: ['Blocked'],
   blockedLabels: ['blocked'],
+  commitmentItems: null,
+  commitmentDays: 14,
 };
 
 describe('isIsoDate', () => {
@@ -33,6 +35,8 @@ describe('defaultRaceConfig', () => {
       throughputWeeks: 12,
       blockedStatuses: ['Blocked'],
       blockedLabels: ['blocked'],
+      commitmentItems: null,
+      commitmentDays: 14,
     });
     expect(hasErrors(validateRaceConfig(c))).toBe(false);
   });
@@ -108,7 +112,7 @@ describe('blocked rules in the race setup', () => {
 });
 
 describe('normalizeRaceConfig', () => {
-  it('gives configs saved before the blocked rules the defaults', () => {
+  it('gives configs saved before the blocked rules and commitment the defaults', () => {
     const old = { projectKey: 'PIT', raceStart: '2026-10-01', targetDate: '2026-12-20', throughputWeeks: 8 };
     expect(normalizeRaceConfig(old, 'PIT', now)).toEqual({ ...valid, throughputWeeks: 8 });
   });
@@ -122,5 +126,35 @@ describe('normalizeRaceConfig', () => {
   it('falls back to the default for nothing stored or garbage', () => {
     expect(normalizeRaceConfig(undefined, 'PIT', now)).toEqual(defaultRaceConfig('PIT', now));
     expect(normalizeRaceConfig({ raceStart: 'soon', throughputWeeks: 'x' }, 'PIT', now)).toEqual(defaultRaceConfig('PIT', now));
+  });
+});
+
+describe('qualifying commitment in the race setup', () => {
+  it('is off by default and accepts a whole number of items', () => {
+    expect(validateRaceConfig({ ...valid, commitmentItems: 12 })).toEqual({});
+  });
+
+  it('rejects fractions, zero and absurd commitments', () => {
+    for (const items of [0, 2.5, 1000, Number.NaN]) {
+      expect(validateRaceConfig({ ...valid, commitmentItems: items }).commitmentItems).toBeDefined();
+    }
+  });
+
+  it('keeps the window between 1 and 56 days', () => {
+    expect(validateRaceConfig({ ...valid, commitmentDays: 0 }).commitmentDays).toBeDefined();
+    expect(validateRaceConfig({ ...valid, commitmentDays: 57 }).commitmentDays).toBeDefined();
+    expect(validateRaceConfig({ ...valid, commitmentDays: 56 })).toEqual({});
+  });
+
+  it('merges an emptied field to null and leaves untouched fields alone', () => {
+    const base = { ...valid, commitmentItems: 10 };
+    expect(mergeRaceConfig(base, { commitmentItems: null }).commitmentItems).toBeNull();
+    expect(mergeRaceConfig(base, { commitmentItems: '' }).commitmentItems).toBeNull();
+    expect(mergeRaceConfig(base, { commitmentItems: '8', commitmentDays: '10' })).toMatchObject({ commitmentItems: 8, commitmentDays: 10 });
+    expect(mergeRaceConfig(base, {})).toMatchObject({ commitmentItems: 10, commitmentDays: 14 });
+  });
+
+  it('ignores a stored commitment of the wrong type', () => {
+    expect(normalizeRaceConfig({ ...valid, commitmentItems: 'lots' }, 'PIT', now).commitmentItems).toBeNull();
   });
 });

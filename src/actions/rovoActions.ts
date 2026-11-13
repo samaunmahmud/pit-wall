@@ -51,6 +51,20 @@ export const forecastAction = (payload: ActionPayload) => guarded(async () => {
     p85: reliable ? f.p85Date : null,
     p95: reliable ? f.p95Date : null,
     trials: f.trials,
+    // Short-term commitment check: the active sprint, or the race setup number.
+    qualifying: state.qualifying
+      ? {
+          source: state.qualifying.source,
+          window: state.qualifying.label,
+          windowEnds: state.qualifying.endDate,
+          itemsToFinish: state.qualifying.committed,
+          daysLeft: state.qualifying.days,
+          verdict: state.qualifying.verdict,
+          finishProbability: state.qualifying.verdict === 'no_history' ? null : state.qualifying.probability,
+          safeItems: state.qualifying.verdict === 'no_history' ? null : state.qualifying.confidentItems,
+          summary: state.qualifying.summary,
+        }
+      : null,
     notices: state.notices.map((n) => `[${n.severity.toUpperCase()}] ${n.title}: ${n.detail}`),
     radio: state.radio.map((r) => `[${r.priority.toUpperCase()}] ${r.message}`),
   };

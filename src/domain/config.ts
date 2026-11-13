@@ -11,8 +11,19 @@ export const THROUGHPUT_WEEKS_MIN = 2;
 export const THROUGHPUT_WEEKS_MAX = 52;
 /** Matches the forecast horizon (monteCarloForecast maxWeeks). */
 export const MAX_RACE_WEEKS = 104;
+export const COMMITMENT_ITEMS_MAX = 999;
+export const COMMITMENT_DAYS_MIN = 1;
+export const COMMITMENT_DAYS_MAX = 56;
+export const DEFAULT_COMMITMENT_DAYS = 14;
 
-export type ConfigField = 'raceStart' | 'targetDate' | 'throughputWeeks' | 'blockedStatuses' | 'blockedLabels';
+export type ConfigField =
+  | 'raceStart'
+  | 'targetDate'
+  | 'throughputWeeks'
+  | 'blockedStatuses'
+  | 'blockedLabels'
+  | 'commitmentItems'
+  | 'commitmentDays';
 export type ConfigErrors = Partial<Record<ConfigField, string>>;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -35,8 +46,13 @@ export function defaultRaceConfig(projectKey: string, now: Date = new Date()): R
     throughputWeeks: 12,
     blockedStatuses: [...DEFAULT_BLOCKED_RULES.statuses],
     blockedLabels: [...DEFAULT_BLOCKED_RULES.labels],
+    commitmentItems: null,
+    commitmentDays: DEFAULT_COMMITMENT_DAYS,
   };
 }
+
+/** Null, or a number; anything else (a string from a form, undefined) becomes null. */
+const nullableNumber = (v: unknown): number | null => (v === null || v === '' || v === undefined ? null : Number(v));
 
 /**
  * Fills in anything a stored config is missing. Configs saved before a field
@@ -53,6 +69,8 @@ export function normalizeRaceConfig(stored: unknown, projectKey: string, now: Da
     throughputWeeks: typeof s.throughputWeeks === 'number' ? s.throughputWeeks : base.throughputWeeks,
     blockedStatuses: Array.isArray(s.blockedStatuses) ? cleanTerms(s.blockedStatuses) : base.blockedStatuses,
     blockedLabels: Array.isArray(s.blockedLabels) ? cleanTerms(s.blockedLabels) : base.blockedLabels,
+    commitmentItems: typeof s.commitmentItems === 'number' ? s.commitmentItems : base.commitmentItems,
+    commitmentDays: typeof s.commitmentDays === 'number' ? s.commitmentDays : base.commitmentDays,
   };
 }
 
@@ -73,6 +91,14 @@ export function validateRaceConfig(c: Partial<RaceConfig>): ConfigErrors {
   const blocked = validateBlockedRules({ statuses: c.blockedStatuses ?? [], labels: c.blockedLabels ?? [] });
   if (blocked.statuses) errors.blockedStatuses = blocked.statuses;
   if (blocked.labels) errors.blockedLabels = blocked.labels;
+  const items = c.commitmentItems ?? null;
+  if (items !== null && (!Number.isInteger(items) || items < 1 || items > COMMITMENT_ITEMS_MAX)) {
+    errors.commitmentItems = `Use a whole number from 1 to ${COMMITMENT_ITEMS_MAX}, or leave it empty.`;
+  }
+  const days = c.commitmentDays;
+  if (typeof days !== 'number' || !Number.isInteger(days) || days < COMMITMENT_DAYS_MIN || days > COMMITMENT_DAYS_MAX) {
+    errors.commitmentDays = `Use a whole number of days from ${COMMITMENT_DAYS_MIN} to ${COMMITMENT_DAYS_MAX}.`;
+  }
   return errors;
 }
 
@@ -91,5 +117,7 @@ export function mergeRaceConfig(base: RaceConfig, patch: unknown): RaceConfig {
     throughputWeeks: p.throughputWeeks === undefined ? base.throughputWeeks : Number(p.throughputWeeks),
     blockedStatuses: Array.isArray(p.blockedStatuses) ? cleanTerms(p.blockedStatuses) : base.blockedStatuses,
     blockedLabels: Array.isArray(p.blockedLabels) ? cleanTerms(p.blockedLabels) : base.blockedLabels,
+    commitmentItems: 'commitmentItems' in p ? nullableNumber(p.commitmentItems) : base.commitmentItems,
+    commitmentDays: p.commitmentDays === undefined ? base.commitmentDays : Number(p.commitmentDays),
   };
 }

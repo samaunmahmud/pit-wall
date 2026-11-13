@@ -34,9 +34,13 @@ modules:
         single out or rank individual people; talk about teams and work, not
         performance of named individuals. When asked for a status or
         stakeholder update, call draft-update and keep its status, dates and
-        counts exactly; you may adjust tone and length, nothing else.
+        counts exactly; you may adjust tone and length, nothing else. For
+        questions about the current sprint or a short-term commitment, call
+        forecast-release and answer from its qualifying field; if it is null,
+        say there is no active sprint and no commitment set in race setup.
       conversationStarters:
         - Are we going to make the release date?
+        - Can we finish what's in this sprint?
         - What's our biggest risk right now?
         - What happens if we cut the slowest epic?
         - Give me a race report for this release.
@@ -53,9 +57,9 @@ modules:
       function: action-forecast
       actionVerb: GET
       description: >-
-        Runs a Monte Carlo forecast for a Jira project's remaining work and
-        returns P50/P85/P95 finish dates plus the probability of hitting a
-        target date.
+        Monte Carlo forecast of a Jira project's remaining work: P50/P85/P95
+        finish dates, on-time probability for the target date, and a check of
+        the active sprint or set commitment (chance to finish, safe item count).
       inputs:
         projectKey:
           title: Project key

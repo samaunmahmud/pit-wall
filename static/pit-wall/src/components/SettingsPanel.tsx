@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
+  COMMITMENT_DAYS_MAX,
+  COMMITMENT_DAYS_MIN,
+  COMMITMENT_ITEMS_MAX,
   THROUGHPUT_WEEKS_MAX,
   THROUGHPUT_WEEKS_MIN,
   hasErrors,
@@ -58,8 +61,8 @@ export function SettingsPanel({ onClose, onSaved }: {
     setBusy(true);
     setSaveError(null);
     try {
-      const { raceStart, targetDate, throughputWeeks, blockedStatuses, blockedLabels } = draft;
-      onSaved(await saveConfig({ raceStart, targetDate, throughputWeeks, blockedStatuses, blockedLabels }));
+      const { projectKey: _projectKey, ...setup } = draft;
+      onSaved(await saveConfig(setup));
     } catch (err) {
       setSaveError(message(err));
     } finally {
@@ -180,6 +183,46 @@ export function SettingsPanel({ onClose, onSaved }: {
                 />
               )}
             </Field>
+
+            <div className="field-pair">
+              <Field
+                label="QUALIFYING · ITEMS"
+                hint="Used when the board has no active sprint. Leave empty to switch off."
+                error={errors.commitmentItems}
+              >
+                {(id, describedBy) => (
+                  <input
+                    id={id}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={COMMITMENT_ITEMS_MAX}
+                    step={1}
+                    placeholder="Off"
+                    value={draft.commitmentItems === null || Number.isNaN(draft.commitmentItems) ? '' : draft.commitmentItems}
+                    onChange={(e) => update({ commitmentItems: e.target.value === '' ? null : Number(e.target.value) })}
+                    aria-describedby={describedBy}
+                    aria-invalid={!!errors.commitmentItems}
+                  />
+                )}
+              </Field>
+              <Field label="OVER · DAYS" hint="Counted from today." error={errors.commitmentDays}>
+                {(id, describedBy) => (
+                  <input
+                    id={id}
+                    type="number"
+                    inputMode="numeric"
+                    min={COMMITMENT_DAYS_MIN}
+                    max={COMMITMENT_DAYS_MAX}
+                    step={1}
+                    value={Number.isNaN(draft.commitmentDays) ? '' : draft.commitmentDays}
+                    onChange={(e) => update({ commitmentDays: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
+                    aria-describedby={describedBy}
+                    aria-invalid={!!errors.commitmentDays}
+                  />
+                )}
+              </Field>
+            </div>
 
             <RaceSummary config={draft} valid={!errors.raceStart && !errors.targetDate} />
 

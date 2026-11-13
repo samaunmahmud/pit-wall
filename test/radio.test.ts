@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TYRE_TREND_CALLS, tyreTrendRadioCalls } from '../src/domain/radio';
+import { buildQualifying, pickCommitment } from '../src/domain/qualifying';
+import { MAX_TYRE_TREND_CALLS, qualifyingRadioCall, tyreTrendRadioCalls } from '../src/domain/radio';
 import { buildMockRace, buildMockSnapshots } from '../src/domain/mockRace';
 import { buildTrends, type CarTrend, type RaceTrends } from '../src/domain/trends';
 import type { CarTelemetry } from '../src/domain/types';
@@ -75,5 +76,33 @@ describe('tyreTrendRadioCalls', () => {
     const calls = tyreTrendRadioCalls(race.cars, trends, NOW);
     expect(calls.length).toBeGreaterThan(0);
     for (const c of calls) expect(trends[c.epicKey!]!.tyreDirection).toBe('rising');
+  });
+});
+
+describe('qualifyingRadioCall', () => {
+  const NOW = new Date('2026-11-13T12:00:00Z');
+  const view = (committed: number, throughput: number[]) =>
+    buildQualifying(pickCommitment(null, { items: committed, days: 14 }, NOW), throughput);
+
+  it('stays quiet for a safe commitment or none at all', () => {
+    expect(qualifyingRadioCall(view(10, [5, 5]), NOW)).toBeNull();
+    expect(qualifyingRadioCall(null, NOW)).toBeNull();
+  });
+
+  it('boxes an over-commitment with the safe number', () => {
+    const call = qualifyingRadioCall(view(14, [5, 5]), NOW)!;
+    expect(call.priority).toBe('box');
+    expect(call.message).toContain('commit to 10');
+  });
+
+  it('does not shout about a commitment there is no history to judge', () => {
+    expect(qualifyingRadioCall(view(10, [0, 0]), NOW)).toBeNull();
+  });
+});
+
+describe('mock race qualifying', () => {
+  it('uses the board sprint, and the setup fallback when there is none', () => {
+    expect(buildMockRace(NOW).qualifying).toMatchObject({ source: 'sprint', label: 'PIT Sprint 7' });
+    expect(buildMockRace(NOW, undefined, 'no_sprint').qualifying).toMatchObject({ source: 'setup', committed: 12 });
   });
 });

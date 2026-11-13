@@ -3,7 +3,7 @@ import { assembleRaceState } from './domain/race';
 import { simulateStrategy } from './domain/strategy';
 import { riskScore } from './domain/telemetry';
 import type { RaceState, StrategyResult, StrategyScenario, WorkItem } from './domain/types';
-import { fetchEpics, fetchWorkItems } from './jira/client';
+import { fetchActiveSprint, fetchEpics, fetchWorkItems } from './jira/client';
 import { getRaceConfig } from './storage/snapshots';
 
 /**
@@ -36,12 +36,17 @@ export async function loadRace(projectKey: string, as: Requester = 'user') {
 }
 
 export async function getRaceState(projectKey: string, as: Requester = 'user'): Promise<RaceState> {
-  const { config, epics, items, throughput, now } = await loadRace(projectKey, as);
+  // The sprint doesn't depend on the race setup, so it loads alongside everything else.
+  const [{ config, epics, items, throughput, now }, sprint] = await Promise.all([
+    loadRace(projectKey, as),
+    fetchActiveSprint(projectKey, as),
+  ]);
   return assembleRaceState({
     config,
     epics,
     items,
     throughput,
+    sprint,
     weeklyScopeGrowth: scopeGrowthPerWeek(items, 4, now) * 0.5,
     now,
     source: 'live',

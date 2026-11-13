@@ -90,9 +90,116 @@ export function describeQualifying(r: QualifyingResult): string {
       return `No completed work yet, so ${r.committed} items in ${window} can't be checked.`;
     case 'safe':
       return `Qualifying safe. ${pct}% chance of finishing ${r.committed} items in ${window}.`;
+    // A safe number of 0 means throughput has too many empty weeks to promise
+    // anything at 85%; "commit to 0" would read as a joke, so say that instead.
     case 'tight':
-      return `Qualifying tight. ${pct}% chance on ${r.committed} items in ${window}; ${r.confidentItems} is the safe number.`;
+      return r.confidentItems > 0
+        ? `Qualifying tight. ${pct}% chance on ${r.committed} items in ${window}; ${r.confidentItems} is the safe number.`
+        : `Qualifying tight. ${pct}% chance on ${r.committed} items in ${window}; throughput is too uneven to name a safe number.`;
     case 'overcommitted':
-      return `Over-committed by ${r.overBy}. Only ${pct}% chance of ${r.committed} items in ${window}; commit to ${r.confidentItems}.`;
+      return r.confidentItems > 0
+        ? `Over-committed by ${r.overBy}. Only ${pct}% chance of ${r.committed} items in ${window}; commit to ${r.confidentItems}.`
+        : `Over-committed. Only ${pct}% chance of ${r.committed} items in ${window}; throughput is too uneven to name a safe number.`;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Where the commitment comes from: the board's active sprint when there is one,
+// otherwise the number set in race setup. Both become the same Commitment shape.
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+
+/** The project's active sprint, already reduced to counts by the Jira adapter. */
+export interface ActiveSprint {
+  name: string;
+  /** ISO date-time the sprint is due to end. */
+  endDate: string;
+  /** Work items in the sprint (epics excluded). */
+  total: number;
+  done: number;
+}
+
+/** Race setup's fallback commitment: `items` in the next `days`. Null items = not set. */
+export interface SetupCommitment {
+  items: number | null;
+  days: number;
+}
+
+export type CommitmentSource = 'sprint' | 'setup';
+
+export interface Commitment {
+  source: CommitmentSource;
+  /** Sprint name, or a description of the setup window. */
+  label: string;
+  /** Items still to finish inside the window. */
+  remaining: number;
+  /** Whole days left in the window (0 = ends today or already overdue). */
+  days: number;
+  /** YYYY-MM-DD the window closes. */
+  endDate: string;
+  /** Sprint scope and progress; absent for a setup commitment. */
+  sprintTotal?: number;
+  sprintDone?: number;
+}
+
+const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/** Sprint first, setup second, null when there is neither. */
+export function pickCommitment(sprint: ActiveSprint | null, setup: SetupCommitment, now: Date = new Date()): Commitment | null {
+  if (sprint) {
+    const end = Date.parse(sprint.endDate);
+    if (Number.isFinite(end)) {
+      const total = Math.max(0, Math.round(sprint.total));
+      const done = Math.min(total, Math.max(0, Math.round(sprint.done)));
+      return {
+        source: 'sprint',
+        label: sprint.name.trim() || 'Active sprint',
+        remaining: total - done,
+        days: Math.max(0, Math.ceil((end - now.getTime()) / DAY_MS)),
+        endDate: isoDay(end),
+        sprintTotal: total,
+        sprintDone: done,
+      };
+    }
+  }
+  if (setup.items !== null && setup.items > 0 && setup.days > 0) {
+    return {
+      source: 'setup',
+      label: `Next ${setup.days} days`,
+      remaining: Math.round(setup.items),
+      days: setup.days,
+      endDate: isoDay(now.getTime() + setup.days * DAY_MS),
+    };
+  }
+  return null;
+}
+
+/** What the UI, radio and agent show: the commitment plus the simulation's answer. */
+export interface QualifyingView extends QualifyingResult {
+  source: CommitmentSource;
+  label: string;
+  endDate: string;
+  sprintTotal?: number;
+  sprintDone?: number;
+  summary: string;
+}
+
+export function buildQualifying(commitment: Commitment | null, weeklyThroughput: number[]): QualifyingView | null {
+  if (!commitment) return null;
+  const { source, label, endDate, sprintTotal, sprintDone } = commitment;
+  const result = qualify({ committed: commitment.remaining, weeklyThroughput, days: commitment.days });
+  const view: QualifyingView = { ...result, source, label, endDate, summary: '' };
+  if (sprintTotal !== undefined) view.sprintTotal = sprintTotal;
+  if (sprintDone !== undefined) view.sprintDone = sprintDone;
+  view.summary = describeQualifyingView(view);
+  return view;
+}
+
+/** describeQualifying, plus the cases a live sprint adds (all done, out of time). */
+export function describeQualifyingView(v: QualifyingView): string {
+  const name = v.source === 'sprint' ? `${v.label}: ` : '';
+  if (v.committed === 0) return `${name}everything committed is done.`;
+  if (v.days === 0) return `${name}window has closed with ${v.committed} item${v.committed === 1 ? '' : 's'} still open.`;
+  return name + describeQualifying(v);
 }

@@ -9,6 +9,7 @@ import { FailureScreen } from './components/FailureScreen';
 import { LoadingWall } from './components/LoadingWall';
 import { ForecastPanel } from './components/ForecastPanel';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
+import { QualifyingPanel } from './components/QualifyingPanel';
 import { RadioFeed } from './components/RadioFeed';
 import { SettingsPanel } from './components/SettingsPanel';
 import { StrategyPanel } from './components/StrategyPanel';
@@ -104,6 +105,7 @@ export default function App() {
               compare={strategy ? strategy.baseline : undefined}
               reliable={reliable}
             />
+            <QualifyingPanel qualifying={race.qualifying} onOpenSetup={() => setSetupOpen(true)} />
             <StrategyPanel key={race.generatedAt} cars={race.cars} enabled={reliable} onResult={setStrategy} />
           </main>
         </>

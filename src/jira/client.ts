@@ -2,7 +2,9 @@ import { DEFAULT_BLOCKED_RULES, type BlockedRules } from '../domain/blocked';
 import api, { route } from '@forge/api';
 import { failureCodeFromStatus, type FailureCode } from '../domain/failure';
 import type { Epic, WorkItem } from '../domain/types';
+import type { ActiveSprint } from '../domain/qualifying';
 import { describeReport, emptyReport, toEpic, toWorkItem, type RawIssue } from './mapping';
+import { describeSprintReport, findSprintFieldId, toActiveSprint, type RawSprintIssue, type SprintReport } from './sprint';
 
 /**
  * Thin Jira REST layer. Everything Jira-shaped is converted to domain types here,
@@ -41,8 +43,8 @@ async function toJiraError(res: { status: number; text(): Promise<string> }): Pr
 
 const FIELDS = ['summary', 'status', 'issuetype', 'parent', 'created', 'resolutiondate', 'assignee', 'labels'];
 
-async function searchJql(jql: string, as: Requester, expandChangelog = false): Promise<RawIssue[]> {
-  const out: RawIssue[] = [];
+async function searchJql<T = RawIssue>(jql: string, as: Requester, expandChangelog = false, fields = FIELDS): Promise<T[]> {
+  const out: T[] = [];
   let nextPageToken: string | undefined;
   const client = as === 'app' ? api.asApp() : api.asUser();
   do {
@@ -51,14 +53,14 @@ async function searchJql(jql: string, as: Requester, expandChangelog = false): P
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({
         jql,
-        fields: FIELDS,
+        fields,
         maxResults: 100,
         nextPageToken,
         ...(expandChangelog ? { expand: 'changelog' } : {}),
       }),
     });
     if (!res.ok) throw await toJiraError(res);
-    const body = (await res.json()) as { issues?: RawIssue[]; nextPageToken?: string; isLast?: boolean };
+    const body = (await res.json()) as { issues?: T[]; nextPageToken?: string; isLast?: boolean };
     out.push(...(body.issues ?? []));
     nextPageToken = body.isLast ? undefined : body.nextPageToken;
   } while (nextPageToken);
@@ -82,4 +84,36 @@ export async function fetchWorkItems(
   // Counts only, never issue content or people, so it is safe in forge logs.
   console.log(describeReport(projectKey, report));
   return items;
+}
+
+/**
+ * The project's active sprint, or null when it has none (sprints switched off,
+ * no board, nothing started). Uses only issue search and the field list, so it
+ * needs no Jira Software scopes. Qualifying is secondary to the race view, so
+ * any failure here logs and returns null rather than failing the whole load.
+ */
+export async function fetchActiveSprint(projectKey: string, as: Requester = 'user'): Promise<ActiveSprint | null> {
+  try {
+    const client = as === 'app' ? api.asApp() : api.asUser();
+    const res = await client.requestJira(route`/rest/api/3/field`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw await toJiraError(res);
+    const fieldId = findSprintFieldId(await res.json());
+    if (!fieldId) {
+      console.log(`Jira sprint ${projectKey}: no Sprint field on this site`);
+      return null;
+    }
+    const issues = await searchJql<RawSprintIssue>(
+      `project = "${projectKey}" AND issuetype != Epic AND sprint in openSprints()`,
+      as,
+      false,
+      ['status', fieldId],
+    );
+    const report: SprintReport = { issues: 0, activeSprints: 0, noSprintValue: 0, sprintWithoutEndDate: 0 };
+    const sprint = toActiveSprint(issues, fieldId, report);
+    console.log(describeSprintReport(projectKey, report, sprint !== null));
+    return sprint;
+  } catch (err) {
+    console.warn(`Jira sprint ${projectKey}: lookup failed, using the race setup commitment`, err);
+    return null;
+  }
 }

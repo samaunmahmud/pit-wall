@@ -1,3 +1,4 @@
+import type { QualifyingView } from './qualifying';
 import { riskScore } from './telemetry';
 import type { CarTrend, RaceTrends } from './trends';
 import type { CarTelemetry, DatedForecast, RadioCall } from './types';
@@ -96,4 +97,19 @@ export function tyreTrendRadioCalls(cars: CarTelemetry[], trends: RaceTrends, no
         )}. Degradation building: check blockers, reopens and added scope.`,
       };
     });
+}
+
+/**
+ * Qualifying call: only when the short-term commitment is in doubt. A safe
+ * commitment stays off the radio; the qualifying panel already says so.
+ */
+export function qualifyingRadioCall(q: QualifyingView | null, now = new Date()): RadioCall | null {
+  if (!q || q.committed === 0) return null;
+  if (q.verdict !== 'tight' && q.verdict !== 'overcommitted') return null;
+  return {
+    id: `radio-qualifying-${q.source}`,
+    priority: q.verdict === 'overcommitted' ? 'box' : 'warning',
+    createdAt: now.toISOString(),
+    message: q.summary,
+  };
 }

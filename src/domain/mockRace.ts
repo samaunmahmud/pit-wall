@@ -1,5 +1,6 @@
 import { defaultRaceConfig } from './config';
 import { createRng, weeklyThroughputFrom } from './forecast';
+import type { ActiveSprint } from './qualifying';
 import { assembleRaceState } from './race';
 import type { StrategyContext } from './strategy';
 import type { CarTelemetry, Epic, RaceConfig, RaceState, TelemetrySnapshot, WorkItem } from './types';
@@ -61,7 +62,16 @@ const MOCK_SCOPE_GROWTH = 1.5;
  * Data situations the UI must handle, reproducible locally with `?scenario=` in
  * mock mode. Failure scenarios (no access, Jira down) live in the UI's api layer.
  */
-export const MOCK_DATA_SCENARIOS = ['normal', 'no_epics', 'no_work', 'no_history', 'thin_history', 'finished', 'clustered'] as const;
+export const MOCK_DATA_SCENARIOS = [
+  'normal',
+  'no_epics',
+  'no_work',
+  'no_history',
+  'thin_history',
+  'finished',
+  'clustered',
+  'no_sprint',
+] as const;
 export type MockDataScenario = (typeof MOCK_DATA_SCENARIOS)[number];
 
 function applyScenario(data: ReturnType<typeof buildMockData>, scenario: MockDataScenario, now: Date) {
@@ -128,6 +138,30 @@ export function mockRaceConfig(now = new Date()): RaceConfig {
     raceStart: raceStart.slice(0, 10),
     targetDate: targetDate.slice(0, 10),
     throughputWeeks: 12,
+    // Only used when there's no sprint (`?scenario=no_sprint`), to show the fallback.
+    commitmentItems: 12,
+  };
+}
+
+/** Scenarios where the board has no active sprint, so qualifying falls back to race setup. */
+const NO_SPRINT_SCENARIOS: readonly MockDataScenario[] = ['no_epics', 'no_work', 'no_sprint'];
+
+/**
+ * A two-week sprint, 8 days in: the work closed during it plus a slice of what's
+ * still open. Sized to be over-committed against the mock throughput, which is
+ * the story qualifying exists to tell.
+ */
+export function mockSprint(items: WorkItem[], now: Date, scenario: MockDataScenario): ActiveSprint | null {
+  if (NO_SPRINT_SCENARIOS.includes(scenario)) return null;
+  const DAY = 86_400_000;
+  const start = now.getTime() - 8 * DAY;
+  const done = Math.min(6, items.filter((i) => i.resolved && Date.parse(i.resolved) >= start).length);
+  const open = Math.min(10, items.filter((i) => i.statusCategory !== 'done').length);
+  return {
+    name: 'PIT Sprint 7',
+    endDate: new Date(now.getTime() + 6 * DAY).toISOString(),
+    total: done + open,
+    done,
   };
 }
 
@@ -150,6 +184,7 @@ export function buildMockRace(now = new Date(), config?: RaceConfig, scenario: M
     epics,
     items,
     throughput,
+    sprint: mockSprint(items, now, scenario),
     weeklyScopeGrowth: MOCK_SCOPE_GROWTH,
     now,
     source: 'mock',

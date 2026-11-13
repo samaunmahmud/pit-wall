@@ -1,3 +1,5 @@
+import type { QualifyingView } from './qualifying';
+
 /**
  * Core domain types. Pure data — no Forge imports here, so the domain
  * layer can be unit-tested and shared with the UI.
@@ -118,6 +120,8 @@ export interface RaceState {
   forecast: DatedForecast;
   radio: RadioCall[];
   notices: RaceNotice[];
+  /** Short-term commitment check (domain/qualifying); null when nothing is committed. */
+  qualifying: QualifyingView | null;
   source: 'live' | 'mock';
 }
 
@@ -132,6 +136,10 @@ export interface RaceConfig {
   blockedStatuses: string[];
   /** Labels that mean blocked. */
   blockedLabels: string[];
+  /** Qualifying fallback when the board has no active sprint: items committed (null = off)... */
+  commitmentItems: number | null;
+  /** ...over this many days from today. */
+  commitmentDays: number;
 }
 
 export interface StrategyScenario {
