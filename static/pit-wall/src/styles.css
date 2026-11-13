@@ -71,6 +71,19 @@ button { font: inherit; color: inherit; }
 .forecast { grid-area: forecast; }
 .strategy { grid-area: strategy; }
 .qualifying { grid-area: qualifying; }
+/* Laptop widths, which is also a 1440px screen once Jira's sidebar takes its share:
+   three columns would squeeze the tower's epic names to nothing, so use two. */
+@media (max-width: 1320px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "tower track"
+      "forecast forecast"
+      "radio qualifying"
+      "radio strategy";
+  }
+}
 @media (max-width: 1100px) {
   .grid { grid-template-columns: 1fr; grid-template-areas: "track" "tower" "radio" "forecast" "qualifying" "strategy"; }
 }
