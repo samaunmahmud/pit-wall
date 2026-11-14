@@ -13,6 +13,23 @@ export interface TelemetryOptions {
 const clamp = (n: number, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, n));
 
 /**
+ * Where each signal turns a car amber ("watch") or red ("box"). A car takes the
+ * worst of its signals. Exported so the UI colours each gauge by the same limits
+ * the car state uses, and a gauge never contradicts its row.
+ */
+export const TELEMETRY_LIMITS = {
+  tyreWear: { watch: 40, box: 70 },
+  engineTemp: { watch: 55, box: 80 },
+  /** Pace below `watch` is amber; below `box` is red once over 30% of the race has elapsed. */
+  pace: { watch: 0.85, box: 0.6, boxAfterElapsed: 0.3 },
+} as const;
+
+/** Severity of one 0..100 gauge on its own limits. */
+export function gaugeLevel(value: number, limits: { watch: number; box: number }): CarTelemetry['state'] {
+  return value >= limits.box ? 'red' : value >= limits.watch ? 'amber' : 'green';
+}
+
+/**
  * Turns raw Jira work items into per-epic "car" telemetry.
  *
  * Signals are deliberately team-level: engine temperature measures WIP pressure
@@ -58,10 +75,11 @@ export function computeCarTelemetry(
     const maxShare = open.length === 0 ? 0 : Math.max(0, ...perPerson.values()) / open.length;
     const engineTemp = clamp(wipPerPerson * 22 + (open.length >= 4 ? maxShare * 55 : 0));
 
+    const L = TELEMETRY_LIMITS;
     const state: CarTelemetry['state'] =
-      tyreWear >= 70 || engineTemp >= 80 || (pace < 0.6 && elapsedShare > 0.3)
+      tyreWear >= L.tyreWear.box || engineTemp >= L.engineTemp.box || (pace < L.pace.box && elapsedShare > L.pace.boxAfterElapsed)
         ? 'red'
-        : tyreWear >= 40 || engineTemp >= 55 || pace < 0.85
+        : tyreWear >= L.tyreWear.watch || engineTemp >= L.engineTemp.watch || pace < L.pace.watch
           ? 'amber'
           : 'green';
 
