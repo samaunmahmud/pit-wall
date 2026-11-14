@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CIRCUIT, CIRCUIT_POINTS, CIRCUIT_VIEW } from '../src/domain/circuit';
 import {
+  CHIP_LABEL,
   CROSS_LANE_GAP,
   LINE_CLEARANCE,
   SAME_LANE_GAP,
@@ -117,5 +119,74 @@ describe('layoutTrack', () => {
     expect(Math.max(...ts)).toBeLessThanOrEqual(1 - LINE_CLEARANCE + 1e-12);
     expect(new Set(ts.map((t) => t.toFixed(6))).size).toBe(40);
     expect(SAME_LANE_GAP).toBe(2 * CROSS_LANE_GAP);
+  });
+});
+
+describe('layoutTrack on the circuit, with number-plate chips', () => {
+  const inCircuit = (b: Box) => b.x0 >= 0 && b.y0 >= 0 && b.x1 <= CIRCUIT_VIEW.width && b.y1 <= CIRCUIT_VIEW.height;
+  const readableOnCircuit = (slots: CarSlot[]) => {
+    for (const a of slots) {
+      expect(inCircuit(labelBox(a)), `${a.key} chip in view`).toBe(true);
+      for (const b of slots) {
+        if (a === b) continue;
+        expect(overlaps(labelBox(a), labelBox(b)), `${a.key} chip vs ${b.key} chip`).toBe(false);
+        expect(overlaps(labelBox(a), carBox(b)), `${a.key} chip vs ${b.key} car`).toBe(false);
+        expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.key} car vs ${b.key} car`).toBeGreaterThanOrEqual(18);
+      }
+    }
+  };
+
+  for (const [name, progress] of Object.entries(CASES)) {
+    it(`keeps every car and chip readable: ${name}`, () => {
+      readableOnCircuit(layoutTrack(field(progress), CIRCUIT, CHIP_LABEL));
+    });
+  }
+
+  it('keeps ten tied cars on the grid readable', () => {
+    const keys = Array.from({ length: 10 }, (_, i) => `PIT-${i + 10}`);
+    readableOnCircuit(layoutTrack(field(new Array(10).fill(0), keys), CIRCUIT, CHIP_LABEL));
+  });
+
+  it('sizes labels as chips', () => {
+    const [slot] = layoutTrack(field([0.5], ['PIT-3']), CIRCUIT, CHIP_LABEL);
+    expect(slot!.labelW).toBeCloseTo(5 * CHIP_LABEL.charWidth + 2 * CHIP_LABEL.padX, 9);
+    expect(slot!.labelH).toBe(CHIP_LABEL.height);
+  });
+});
+
+describe('circuit', () => {
+  it('starts on the main straight, with the outside below it', () => {
+    const p = CIRCUIT.pointAt(0);
+    const [x, y] = CIRCUIT_POINTS[0]!;
+    expect(p.x).toBeCloseTo(x, 6);
+    expect(p.y).toBeCloseTo(y, 6);
+    expect(p.ny).toBeGreaterThan(0.9);
+  });
+
+  it('measures t by distance, so equal steps cover equal track', () => {
+    const step = (t: number) => {
+      const a = CIRCUIT.pointAt(t);
+      const b = CIRCUIT.pointAt(t + 0.01);
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+    // On straights a step is the full distance; in corners the chord is a little shorter.
+    for (let t = 0; t < 1; t += 0.05) {
+      expect(step(t)).toBeLessThanOrEqual(CIRCUIT.length * 0.01 + 1e-6);
+      expect(step(t)).toBeGreaterThan(CIRCUIT.length * 0.01 * 0.8);
+    }
+  });
+
+  it('wraps around a lap and keeps normals unit length and in view', () => {
+    for (let t = 0; t <= 1; t += 0.01) {
+      const p = CIRCUIT.pointAt(t);
+      expect(Math.hypot(p.nx, p.ny)).toBeCloseTo(1, 6);
+      expect(p.x > 0 && p.x < CIRCUIT_VIEW.width && p.y > 0 && p.y < CIRCUIT_VIEW.height).toBe(true);
+    }
+    expect(CIRCUIT.pointAt(1).x).toBeCloseTo(CIRCUIT.pointAt(0).x, 6);
+  });
+
+  it('draws a closed centre line and a pit lane', () => {
+    expect(CIRCUIT.d.startsWith('M') && CIRCUIT.d.endsWith('Z')).toBe(true);
+    expect(CIRCUIT.pitLane.startsWith('M')).toBe(true);
   });
 });

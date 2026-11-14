@@ -7,6 +7,8 @@
  * around the track never changes, and a car is only moved as far as it needs to be.
  */
 
+import type { PathPoint, TrackPath } from './circuit';
+
 export interface TrackGeometry {
   cx: number;
   cy: number;
@@ -49,7 +51,21 @@ export interface CarSlot {
   /** Centre of the label: place with text-anchor middle and dominant-baseline central. */
   labelX: number;
   labelY: number;
+  /** Label size used for the layout (chip-sized when the caller asked for chips). */
+  labelW: number;
+  labelH: number;
 }
+
+/** Label sizing: plain text by default, or a padded chip around it. */
+export interface LabelStyle {
+  charWidth: number;
+  padX: number;
+  height: number;
+}
+
+export const TEXT_LABEL: LabelStyle = { charWidth: LABEL_CHAR_WIDTH, padX: 0, height: LABEL_HEIGHT };
+/** Number-plate chip: 10px bold text, padding either side plus the status edge. */
+export const CHIP_LABEL: LabelStyle = { charWidth: 6, padX: 6, height: 16 };
 
 export interface Box {
   x0: number;
@@ -59,7 +75,8 @@ export interface Box {
 }
 
 /** Point on the centre line plus the outward unit normal, for a lap fraction t. */
-function pointAt(t: number, g: TrackGeometry) {
+function pointAt(t: number, g: TrackGeometry | TrackPath): PathPoint {
+  if ('pointAt' in g) return g.pointAt(t);
   const a = -Math.PI / 2 + t * Math.PI * 2; // 0 is the top of the track, clockwise
   const cos = Math.cos(a);
   const sin = Math.sin(a);
@@ -69,10 +86,14 @@ function pointAt(t: number, g: TrackGeometry) {
   return { x: g.cx + g.rx * cos, y: g.cy + g.ry * sin, nx: nx / len, ny: ny / len };
 }
 
-export const labelSize = (text: string) => ({ w: text.length * LABEL_CHAR_WIDTH, h: LABEL_HEIGHT });
+export const labelSize = (text: string, style: LabelStyle = TEXT_LABEL) => ({
+  w: text.length * style.charWidth + style.padX * 2,
+  h: style.height,
+});
 
 export function labelBox(slot: CarSlot): Box {
-  const { w, h } = labelSize(slot.key);
+  const w = slot.labelW;
+  const h = slot.labelH;
   return { x0: slot.labelX - w / 2, y0: slot.labelY - h / 2, x1: slot.labelX + w / 2, y1: slot.labelY + h / 2 };
 }
 
@@ -88,7 +109,8 @@ export function carBox(slot: CarSlot): Box {
  */
 export function layoutTrack(
   cars: ReadonlyArray<{ key: string; progress: number }>,
-  g: TrackGeometry = TRACK_GEOMETRY,
+  g: TrackGeometry | TrackPath = TRACK_GEOMETRY,
+  label: LabelStyle = TEXT_LABEL,
 ): CarSlot[] {
   if (cars.length === 0) return [];
   const lo = LINE_CLEARANCE;
@@ -155,7 +177,7 @@ export function layoutTrack(
       const y = pt.y + pt.ny * LANE_OFFSET * lane;
       // Inner-lane labels go inside the track, everything else outside.
       const dir = lane === -1 ? -1 : 1;
-      const { w, h } = labelSize(order[i]!.key);
+      const { w, h } = labelSize(order[i]!.key, label);
       const reach = CAR_RADIUS + LABEL_GAP + (Math.abs(pt.nx) * w + Math.abs(pt.ny) * h) / 2;
       slots.push({
         key: order[i]!.key,
@@ -165,6 +187,8 @@ export function layoutTrack(
         y,
         labelX: x + pt.nx * dir * reach,
         labelY: y + pt.ny * dir * reach,
+        labelW: w,
+        labelH: h,
       });
     });
   }
