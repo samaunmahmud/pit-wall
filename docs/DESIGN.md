@@ -110,7 +110,8 @@ Glow rules:
 
 - **Hero strip:** the on-time % in display type, coloured by band (80% and 50%, the same bands as the radio and the stakeholder update), and a one-line verdict ("10% chance of making 19 Dec. Box box."). Next to it, a forecast timeline: P50 to P95 as a range, P85 marked, the target as a flag, and the slip drawn as a gap between target and P85. Then the most urgent radio call: highest priority first, preferring a call about a specific epic, because that's an actionable problem.
 - **Timing tower:** position, a status bar, the epic name in sans with its key, % done, pace with ▲ (at or above plan) or ▼ (below), and tyre and temp as mini gauges with their number. Non-green rows also carry a word ("Watch", "Box").
-- **Circuit:** a generic hand-drawn circuit with corners, a long main straight and a pit lane. It is not based on any real track. Cars sit on the racing line as glowing markers with a short trail, and each has a number-plate chip ("PIT-3") with a status-coloured edge. Tied cars use the staggered grid from `layoutTrack`.
+- **Circuit:** a generic hand-drawn circuit with corners, a long main straight and a pit lane. It is not based on any real track. Cars sit on the racing line as glowing markers with a short trail, and each has a number-plate chip ("PIT-3") with a status-coloured edge. Tied cars use the staggered grid from `layoutTrack`. Chips are drawn in circuit units, so they would shrink with the panel; the circuit measures its rendered width and grows them so chip text never drops below 10.5px on screen. On the circuit, tie gaps scale with chip width, and a nudge pass slides labels outward on tight bends until nothing touches.
+- **Forecast chart:** drawn at its container's real pixel size, so it fills the panel and its labels stay legible at any width.
 - **Radio:** callsign-style priority, epic key, message. BOX calls get the alert edge and pulse.
 
 ## 9. Don'ts
