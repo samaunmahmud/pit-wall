@@ -42,7 +42,10 @@ export function StrategyPanel({ cars, enabled, onResult }: {
 
   return (
     <section className="panel strategy">
-      <h2 className="panel-title">STRATEGY CALL · WHAT IF</h2>
+      <div className="panel-head">
+        <h2 className="panel-title">Strategy call</h2>
+        <span className="panel-meta">What if…</span>
+      </div>
       <div className="strategy-body">
         <fieldset className="strategy-cuts">
           <legend>Box (cut) epics</legend>
@@ -54,12 +57,12 @@ export function StrategyPanel({ cars, enabled, onResult }: {
           ))}
         </fieldset>
         <label className="strategy-capacity">
-          <span>Capacity {capacity > 0 ? '+' : ''}{capacity}%</span>
+          <span>Capacity <b className="mono">{capacity > 0 ? '+' : ''}{capacity}%</b></span>
           <input type="range" min={-30} max={50} step={5} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
         </label>
         <div className="strategy-actions">
-          <button className="primary-btn" onClick={run} disabled={busy || !enabled}>{busy ? 'SIMULATING…' : 'RUN SIMULATION'}</button>
-          <button className="ghost-btn" onClick={reset}>RESET</button>
+          <button className="primary-btn" onClick={run} disabled={busy || !enabled}>{busy ? 'Simulating…' : 'Run simulation'}</button>
+          <button type="button" className="ghost-btn" onClick={reset}>Reset</button>
         </div>
         {!enabled && <p className="form-hint">Strategy calls unlock once there's completed work to forecast from.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}

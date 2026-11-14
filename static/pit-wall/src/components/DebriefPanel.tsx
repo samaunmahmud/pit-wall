@@ -15,9 +15,9 @@ const STATUS_TONE: Record<DeliveryStatus, string> = {
 };
 
 const SOURCE_LABEL: Record<RaceReport['source'], string> = {
-  llm: 'WRITTEN BY AI FROM THE LIVE TELEMETRY',
-  fallback: 'AI UNAVAILABLE · SHOWING THE RADIO CALLS INSTEAD',
-  mock: 'MOCK MODE · THE AI REPORT IS WRITTEN INSIDE JIRA',
+  llm: 'Written by AI from the live telemetry',
+  fallback: 'AI unavailable · showing the radio calls instead',
+  mock: 'Mock mode · the AI report is written inside Jira',
 };
 
 export function DebriefPanel({ race, onClose }: { race: RaceState; onClose: () => void }) {
@@ -30,23 +30,23 @@ export function DebriefPanel({ race, onClose }: { race: RaceState; onClose: () =
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <section ref={dialog} className="panel modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="debrief-title">
         <div className="panel-title-row">
-          <h2 id="debrief-title" className="panel-title">DEBRIEF</h2>
+          <h2 id="debrief-title" className="panel-title">Debrief</h2>
           <button type="button" className="ghost-btn small" onClick={onClose} aria-label="Close debrief">ESC</button>
         </div>
 
         <div className="segmented" role="group" aria-label="Debrief view">
           <button type="button" className="ghost-btn" aria-pressed={tab === 'update'} onClick={() => setTab('update')}>
-            STAKEHOLDER UPDATE
+            Stakeholder update
           </button>
           <button type="button" className="ghost-btn" aria-pressed={tab === 'report'} onClick={() => setTab('report')}>
-            AI RACE REPORT
+            AI race report
           </button>
         </div>
 
         {tab === 'update' ? (
           <div className="debrief-body">
             <p className="debrief-status">
-              <span className={`badge tone-${STATUS_TONE[update.status]}`}>{STATUS_LABEL[update.status].toUpperCase()}</span>
+              <span className={`badge tone-${STATUS_TONE[update.status]}`}>{STATUS_LABEL[update.status]}</span>
               <span>{update.headline}</span>
             </p>
             <CopyableText text={text} label="Stakeholder update" />
@@ -79,7 +79,7 @@ function CopyableText({ text, label }: { text: string; label: string }) {
     <>
       <textarea ref={box} className="debrief-text" readOnly value={text} aria-label={label} rows={14} />
       <div className="strategy-actions">
-        <button type="button" className="primary-btn" onClick={copy}>COPY TEXT</button>
+        <button type="button" className="primary-btn" onClick={copy}>Copy text</button>
         <span className="form-hint" role="status">
           {copied === 'done' ? 'Copied.' : copied === 'manual' ? 'Text selected: press Ctrl+C or Cmd+C to copy.' : ''}
         </span>
@@ -113,7 +113,7 @@ function RaceReportView({ race }: { race: RaceState }) {
       </p>
       <div className="strategy-actions">
         <button type="button" className="primary-btn" onClick={generate} disabled={busy}>
-          {busy ? 'WRITING…' : report ? 'REGENERATE' : 'GENERATE REPORT'}
+          {busy ? 'Writing…' : report ? 'Regenerate' : 'Generate report'}
         </button>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}

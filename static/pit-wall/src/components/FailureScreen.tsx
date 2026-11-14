@@ -21,13 +21,13 @@ export function FailureScreen({ error, retrying, onRetry }: {
         <h1 id="failure-title" className="state-title" tabIndex={-1} ref={heading}>{copy.title}</h1>
         <p className="state-detail">{copy.hint}</p>
         <details className="state-tech">
-          <summary>TECHNICAL DETAIL</summary>
+          <summary>Technical detail</summary>
           <code>{error.code} · {error.message}</code>
         </details>
         {copy.retry && (
           <div className="strategy-actions">
             <button type="button" className="primary-btn" onClick={onRetry} disabled={retrying}>
-              {retrying ? 'RECONNECTING…' : 'RETRY'}
+              {retrying ? 'Reconnecting…' : 'Retry'}
             </button>
           </div>
         )}

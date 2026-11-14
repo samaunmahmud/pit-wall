@@ -1,71 +1,197 @@
-import { TRACK_GEOMETRY, TRACK_VIEW, layoutTrack } from '@domain/trackLayout';
+import type { ReactNode } from 'react';
+import { CIRCUIT, CIRCUIT_VIEW } from '@domain/circuit';
+import { CHIP_LABEL, LANE_OFFSET, layoutTrack, type CarSlot, type LabelStyle } from '@domain/trackLayout';
 import type { CarTelemetry } from '@domain/types';
+import { useTweenList } from '../motion';
+import { useSize } from '../useSize';
 
-const W = TRACK_VIEW.width;
-const H = TRACK_VIEW.height;
-const { cx: CX, cy: CY, rx: RX, ry: RY } = TRACK_GEOMETRY;
+const W = CIRCUIT_VIEW.width;
+const H = CIRCUIT_VIEW.height;
+const STATE_TEXT = { green: 'on track', amber: 'watch', red: 'box' } as const;
+/** How far back the motion trail reaches, as a share of a lap. */
+const TRAIL = 0.035;
+const TRAIL_STEPS = 6;
 
-/** Plain lap position for the track markings (cars use layoutTrack). */
-function positionOf(t: number) {
-  const a = -Math.PI / 2 + t * Math.PI * 2;
-  return { x: CX + RX * Math.cos(a), y: CY + RY * Math.sin(a) };
+const fmt = (v: number) => v.toFixed(1);
+
+/** Smallest on-screen chip text, in CSS pixels. */
+const MIN_CHIP_PX = 10.5;
+const BASE_CHIP_FONT = 13;
+
+/**
+ * Chips are drawn in viewBox units, so they shrink with the circuit. Grow them
+ * as the circuit gets smaller so the text never drops below MIN_CHIP_PX on screen;
+ * layoutTrack keeps them apart at whatever size this returns.
+ */
+function chipStyle(renderedWidth: number): { label: LabelStyle; font: number } {
+  const scale = renderedWidth > 0 ? renderedWidth / W : 1;
+  const font = Math.min(24, Math.max(BASE_CHIP_FONT, MIN_CHIP_PX / scale));
+  const k = font / BASE_CHIP_FONT;
+  return { font, label: { charWidth: CHIP_LABEL.charWidth * k, padX: CHIP_LABEL.padX * k, height: CHIP_LABEL.height * k } };
 }
 
-const STATE_TEXT = { green: 'on track', amber: 'watch', red: 'box' } as const;
+/** Keeps a chip inside the drawing, whatever the layout did near the edges. */
+function clampIntoView(slot: CarSlot): CarSlot {
+  const hw = slot.labelW / 2 + 2;
+  const hh = slot.labelH / 2 + 2;
+  return {
+    ...slot,
+    labelX: Math.min(W - hw, Math.max(hw, slot.labelX)),
+    labelY: Math.min(H - hh, Math.max(hh, slot.labelY)),
+  };
+}
 
-export function Track({ cars, selected, onSelect }: {
+/** Point at lap fraction t, pushed sideways into a grid lane. */
+function lanePoint(t: number, lane: number) {
+  const p = CIRCUIT.pointAt(t);
+  return { x: p.x + p.nx * LANE_OFFSET * lane, y: p.y + p.ny * LANE_OFFSET * lane };
+}
+
+export function Track({ cars, selected, onSelect, children }: {
   cars: CarTelemetry[];
   selected: string | null;
   onSelect: (key: string) => void;
+  /** Detail for the selected car, shown under the circuit. */
+  children?: ReactNode;
 }) {
   const byKey = new Map(cars.map((c) => [c.epicKey, c]));
+  const [box, { width }] = useSize<HTMLDivElement>();
+  const chip = chipStyle(width);
+  // Cars launch from the line on load and glide along the track itself when progress
+  // changes: the layout reruns on the tweened progress every frame.
+  const progress = useTweenList(cars.map((c) => c.progress), { duration: 1200 });
+  const slots = layoutTrack(
+    cars.map((c, i) => ({ key: c.epicKey, progress: progress[i] ?? c.progress })),
+    CIRCUIT,
+    chip.label,
+  ).map(clampIntoView);
+  // Selected car drawn last, so its chip sits on top.
+  slots.sort((a, b) => Number(a.key === selected) - Number(b.key === selected));
+
+  const counts = { red: 0, amber: 0, green: 0 };
+  for (const c of cars) counts[c.state]++;
+  const start = CIRCUIT.pointAt(0);
+  const quarter = [0.25, 0.5, 0.75].map((t) => ({ t, p: CIRCUIT.pointAt(t) }));
+  const pitMid = CIRCUIT.pointAt(CIRCUIT.pitExit / 2);
+
   return (
-    <section className="panel track">
-      <h2 className="panel-title">CIRCUIT · PROGRESS TO RELEASE</h2>
-      <svg viewBox={`0 0 ${W} ${H}`} className="track-svg" role="group" aria-label="Circuit: epics positioned by progress to release">
-        <ellipse cx={CX} cy={CY} rx={RX + 14} ry={RY + 14} className="track-edge" />
-        <ellipse cx={CX} cy={CY} rx={RX} ry={RY} className="track-surface" />
-        <ellipse cx={CX} cy={CY} rx={RX - 14} ry={RY - 14} className="track-edge" />
-        {Array.from({ length: 10 }, (_, i) => {
-          const p = positionOf(i / 10);
-          return <circle key={i} cx={p.x} cy={p.y} r={1.5} className="track-tick" />;
-        })}
-        <line x1={CX} y1={CY - RY - 18} x2={CX} y2={CY - RY + 18} className="finish-line" />
-        <text x={CX} y={14} textAnchor="middle" className="track-label">START / FINISH</text>
-        <text x={CX} y={CY + 6} textAnchor="middle" className="track-center">
-          {cars.filter((c) => c.state === 'red').length} BOX · {cars.filter((c) => c.state === 'amber').length} WATCH
+    <section className="panel panel-live track" aria-labelledby="track-title">
+      <div className="panel-head">
+        <h2 id="track-title" className="panel-title">Circuit</h2>
+        <span className="panel-meta track-summary">
+          <span className="sum sum-red"><i aria-hidden="true" />{counts.red} box</span>
+          <span className="sum sum-amber"><i aria-hidden="true" />{counts.amber} watch</span>
+          <span className="sum sum-green"><i aria-hidden="true" />{counts.green} on track</span>
+        </span>
+      </div>
+      <div ref={box} className="track-canvas">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="track-svg"
+        role="group"
+        aria-label="Circuit: epics positioned by progress to release, one lap is 100%"
+        style={{
+          ['--chip-font' as string]: `${chip.font}px`,
+          ['--track-font' as string]: `${Math.min(20, Math.max(12, 9 / Math.max(0.01, width / W || 1)))}px`,
+          ['--car-k' as string]: Math.min(1.6, chip.font / BASE_CHIP_FONT),
+        }}
+      >
+        <defs>
+          <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
+          <linearGradient id="tarmac" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#1b232d" />
+            <stop offset="1" stopColor="#131921" />
+          </linearGradient>
+        </defs>
+
+        {/* Track: run-off glow, edge, tarmac, racing line. */}
+        <path d={CIRCUIT.d} className="track-runoff" />
+        <path d={CIRCUIT.d} className="track-edge" />
+        <path d={CIRCUIT.d} className="track-surface" />
+        <path d={CIRCUIT.pitLane} className="pit-lane" />
+        <path d={CIRCUIT.d} className="track-line" />
+        <text x={pitMid.x - pitMid.nx * 30} y={pitMid.y - pitMid.ny * 30} textAnchor="middle" dominantBaseline="central" className="track-label">
+          Pit lane
         </text>
 
-        {/* Tied cars are spread into a staggered grid; the timing tower has exact figures. */}
-        {layoutTrack(cars.map((c) => ({ key: c.epicKey, progress: c.progress }))).map((slot) => {
-          const c = byKey.get(slot.key)!;
-          const isSel = selected === c.epicKey;
-          return (
-            <g
-              key={c.epicKey}
-              className={`car car-${c.state}`}
-              onClick={() => onSelect(c.epicKey)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelect(c.epicKey);
-                }
-              }}
-              tabIndex={0}
-              role="button"
-              aria-pressed={isSel}
-              aria-label={`${c.epicKey} ${c.name}: ${Math.round(c.progress * 100)}% done, ${STATE_TEXT[c.state]}`}
-            >
-              <title>{`${c.epicKey} ${c.name}: ${Math.round(c.progress * 100)}% done`}</title>
-              {isSel && <circle cx={slot.x} cy={slot.y} r={16} className="car-halo" />}
-              <circle cx={slot.x} cy={slot.y} r={9} className="car-dot" />
-              <text x={slot.labelX} y={slot.labelY} textAnchor="middle" dominantBaseline="central" className="car-label">
-                {c.epicKey}
-              </text>
-            </g>
-          );
-        })}
+        {/* Lap markers inside the track: one lap is the whole release. */}
+        {quarter.map(({ t, p }) => (
+          <g key={t} aria-hidden="true">
+            <line x1={p.x - p.nx * 9} y1={p.y - p.ny * 9} x2={p.x + p.nx * 9} y2={p.y + p.ny * 9} className="track-tick" />
+            <text x={p.x - p.nx * 22} y={p.y - p.ny * 22} textAnchor="middle" dominantBaseline="central" className="track-label">
+              {t * 100}%
+            </text>
+          </g>
+        ))}
+
+        {/* Start / finish: a chequered bar across the straight. */}
+        <g aria-hidden="true">
+          <line x1={start.x - start.nx * 11} y1={start.y - start.ny * 11} x2={start.x + start.nx * 11} y2={start.y + start.ny * 11} className="finish-white" />
+          <line x1={start.x - start.nx * 11} y1={start.y - start.ny * 11} x2={start.x + start.nx * 11} y2={start.y + start.ny * 11} className="finish-black" />
+          <text x={start.x + start.nx * 28} y={start.y + start.ny * 28} textAnchor="middle" dominantBaseline="central" className="track-label track-label-strong">
+            Start / finish
+          </text>
+        </g>
+
+        {slots.map((slot) => (
+          <Car key={slot.key} slot={slot} car={byKey.get(slot.key)!} selected={selected === slot.key} onSelect={onSelect} k={Math.min(1.6, chip.font / BASE_CHIP_FONT)} />
+        ))}
       </svg>
+      </div>
+      {children}
     </section>
+  );
+}
+
+function Car({ slot, car: c, selected, onSelect, k }: {
+  k: number;
+  slot: CarSlot;
+  car: CarTelemetry;
+  selected: boolean;
+  onSelect: (key: string) => void;
+}) {
+  const pct = Math.round(c.progress * 100);
+  const trail = Array.from({ length: TRAIL_STEPS + 1 }, (_, i) => lanePoint(Math.max(0, slot.t - TRAIL * (1 - i / TRAIL_STEPS)), slot.lane));
+  const x0 = slot.labelX - slot.labelW / 2;
+  const y0 = slot.labelY - slot.labelH / 2;
+  return (
+    <g
+      className={`car car-${c.state}${selected ? ' is-selected' : ''}`}
+      onClick={() => onSelect(c.epicKey)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(c.epicKey);
+        }
+      }}
+      tabIndex={0}
+      role="button"
+      aria-pressed={selected}
+      aria-label={`${c.epicKey} ${c.name}: ${pct}% done, ${STATE_TEXT[c.state]}`}
+    >
+      <title>{`${c.epicKey} ${c.name}: ${pct}% done`}</title>
+      {/* Trail: segments fading out behind the car. */}
+      {trail.slice(1).map((p, i) => (
+        <line
+          key={i}
+          x1={fmt(trail[i]!.x)} y1={fmt(trail[i]!.y)} x2={fmt(p.x)} y2={fmt(p.y)}
+          className="car-trail"
+          style={{ opacity: ((i + 1) / TRAIL_STEPS) * 0.55 }}
+        />
+      ))}
+      <line x1={fmt(slot.x)} y1={fmt(slot.y)} x2={fmt(slot.labelX)} y2={fmt(slot.labelY)} className="car-leader" />
+      <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={11 * k} className="car-glow" filter="url(#glow)" />
+      {selected && <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={14 * k} className="car-halo" />}
+      <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={7 * k} className="car-dot" />
+      <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={2.5 * k} className="car-core" />
+      {/* Number-plate chip with a status edge. */}
+      <rect x={fmt(x0)} y={fmt(y0)} width={fmt(slot.labelW)} height={slot.labelH} rx={4 * k} className="chip-plate" />
+      <rect x={fmt(x0)} y={fmt(y0)} width={4 * k} height={slot.labelH} rx={2 * k} className="chip-edge" />
+      <text x={fmt(slot.labelX + 2 * k)} y={fmt(slot.labelY)} textAnchor="middle" dominantBaseline="central" className="chip-text">
+        {c.epicKey}
+      </text>
+    </g>
   );
 }

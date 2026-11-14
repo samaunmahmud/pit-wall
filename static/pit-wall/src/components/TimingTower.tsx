@@ -1,6 +1,8 @@
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { gaugeLevel, TELEMETRY_LIMITS } from '@domain/telemetry';
 import { describeTyreTrend, type CarTrend, type RaceTrends } from '@domain/trends';
 import type { CarTelemetry } from '@domain/types';
+import { useTweenList } from '../motion';
 import { Sparkline } from './Sparkline';
 
 export function TimingTower({ cars, trends, selected, onSelect }: {
@@ -10,9 +12,6 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
   selected: string | null;
   onSelect: (key: string) => void;
 }) {
-  const selectedCar = cars.find((c) => c.epicKey === selected);
-  const selectedTrend = selected ? trends?.[selected] : undefined;
-
   // Arrow keys move along the tower and select as they go, like scrolling a timing screen.
   const onKeyDown = (e: KeyboardEvent<HTMLOListElement>) => {
     const rows = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.tower-row'));
@@ -30,46 +29,107 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
     onSelect(cars[next]!.epicKey);
   };
 
+  const done = useTweenList(cars.map((c) => Math.round(c.progress * 100)), { duration: 900 });
+
   return (
-    <section className="panel tower">
-      <h2 className="panel-title">TIMING TOWER</h2>
-      <div className="tower-head">
-        <span>POS</span><span>EPIC</span><span>DONE</span><span>PACE</span><span>TYRE</span><span>TEMP</span>
+    <section className="panel panel-live tower" aria-labelledby="tower-title">
+      <div className="panel-head">
+        <h2 id="tower-title" className="panel-title">Timing tower</h2>
+        <span className="panel-meta">{cars.length} epics by progress</span>
+      </div>
+      <div className="tower-head" aria-hidden="true">
+        <span className="pos-head">#</span><span>Epic</span><span className="num">Done</span><span className="num">Pace</span><span>Tyre</span><span>Temp</span>
       </div>
       <ol className="tower-list" onKeyDown={onKeyDown} aria-label="Epics by race position. Arrow keys move between them.">
-        {cars.map((c, i) => (
-          <li key={c.epicKey}>
-            <button
-              className={`tower-row state-${c.state} ${selected === c.epicKey ? 'is-selected' : ''}`}
-              onClick={() => onSelect(c.epicKey)}
-              aria-pressed={selected === c.epicKey}
-            >
-              <span className="pos">{String(i + 1).padStart(2, '0')}</span>
-              <span className="epic">
-                <span className="epic-key">{c.epicKey}</span>
-                <span className="epic-name">{c.name}</span>
-              </span>
-              <span className="mono">{Math.round(c.progress * 100)}%</span>
-              <span className={`mono ${c.pace < 0.85 ? 'tone-warn' : ''}`}>{c.pace.toFixed(2)}</span>
-              <span className="tyre-cell">
-                <Gauge value={c.tyreWear} label="tyre wear" />
-                <TrendArrow trend={trends?.[c.epicKey]} />
-              </span>
-              <Gauge value={c.engineTemp} label="engine temp" />
-            </button>
-          </li>
-        ))}
+        {cars.map((c, i) => {
+          const isSel = selected === c.epicKey;
+          return (
+            <li key={c.epicKey}>
+              <button
+                type="button"
+                className={`tower-row state-${c.state} ${isSel ? 'is-selected' : ''}`}
+                onClick={() => onSelect(c.epicKey)}
+                aria-pressed={isSel}
+              >
+                <span className="pos mono">{i + 1}</span>
+                <span className="epic">
+                  <span className="epic-name">{c.name}</span>
+                  <span className="epic-meta">
+                    <span className="epic-key">{c.epicKey}</span>
+                    <span className={`state-word tone-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
+                  </span>
+                </span>
+                <span className="num mono done-cell">
+                  {Math.round(done[i] ?? 0)}%
+                  <span className="done-bar" aria-hidden="true"><span style={{ width: `${(done[i] ?? 0)}%` }} /></span>
+                </span>
+                <Pace pace={c.pace} />
+                <Gauge
+                  value={c.tyreWear}
+                  limits={TELEMETRY_LIMITS.tyreWear}
+                  label="Tyre wear"
+                  trend={<TrendArrow trend={trends?.[c.epicKey]} />}
+                />
+                <Gauge value={c.engineTemp} limits={TELEMETRY_LIMITS.engineTemp} label="Engine temp" />
+              </button>
+            </li>
+          );
+        })}
       </ol>
-      {selectedCar && <TelemetryTrace car={selectedCar} trend={selectedTrend} />}
+      <p className="tower-legend">
+        <span>Pace 1.00 = on plan; <b className="tone-ok">▲</b> ahead, <b className="tone-warn">▼</b> behind.</span>
+        <span>
+          Gauges turn amber and red at their own limits (tyre {TELEMETRY_LIMITS.tyreWear.watch}/{TELEMETRY_LIMITS.tyreWear.box},
+          temp {TELEMETRY_LIMITS.engineTemp.watch}/{TELEMETRY_LIMITS.engineTemp.box}). A row shows its worst signal.
+        </span>
+      </p>
     </section>
   );
 }
 
-function Gauge({ value, label }: { value: number; label: string }) {
-  const tone = value >= 70 ? 'alert' : value >= 40 ? 'warn' : 'ok';
+const STATE = {
+  green: { word: 'On track', tone: 'ok' },
+  amber: { word: 'Watch', tone: 'warn' },
+  red: { word: 'Box', tone: 'alert' },
+} as const;
+
+const TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
+
+/** Pace as a number with a shape cue: ▲ at or above plan, ▼ below it. */
+function Pace({ pace }: { pace: number }) {
+  const ahead = pace >= 1;
+  const tone = ahead ? 'ok' : pace < TELEMETRY_LIMITS.pace.watch ? 'warn' : 'dim';
   return (
-    <span className="gauge" title={`${label} ${value}/100`}>
-      <span className={`gauge-fill bg-${tone}`} style={{ width: `${value}%` }} />
+    <span className={`num mono pace tone-${tone}`} title={`Pace ${pace.toFixed(2)} (1.00 is on plan)`}>
+      {pace.toFixed(2)}
+      <span className="pace-arrow" aria-hidden="true">{ahead ? '▲' : '▼'}</span>
+      <span className="sr-only">{ahead ? 'at or ahead of plan' : 'behind plan'}</span>
+    </span>
+  );
+}
+
+/**
+ * A 0..100 gauge with its number, coloured by that channel's own limits (the
+ * same ones the row state uses), with ticks marking where they sit.
+ */
+function Gauge({ value, limits, label, trend }: {
+  value: number;
+  limits: { watch: number; box: number };
+  label: string;
+  trend?: ReactNode;
+}) {
+  const tone = TONE[gaugeLevel(value, limits)];
+  return (
+    <span className={`gauge gauge-${tone}`} title={`${label} ${value} of 100 (watch at ${limits.watch}, box at ${limits.box})`}>
+      <span className="gauge-top">
+        <span className="gauge-num mono">{value}</span>
+        {trend}
+      </span>
+      <span className="gauge-track" aria-hidden="true">
+        <span className="gauge-fill" style={{ width: `${value}%` }} />
+        <span className="gauge-tick" style={{ left: `${limits.watch}%` }} />
+        <span className="gauge-tick" style={{ left: `${limits.box}%` }} />
+      </span>
       <span className="sr-only">{`${label} ${value} of 100`}</span>
     </span>
   );
@@ -77,7 +137,7 @@ function Gauge({ value, label }: { value: number; label: string }) {
 
 /** Shape (▲/▼) and text carry the meaning; colour only reinforces it. */
 function TrendArrow({ trend }: { trend?: CarTrend }) {
-  if (!trend || trend.tyreDirection === 'steady') return <span className="trend-arrow" aria-hidden="true" />;
+  if (!trend || trend.tyreDirection === 'steady') return null;
   const rising = trend.tyreDirection === 'rising';
   const text = describeTyreTrend(trend);
   return (
@@ -91,17 +151,17 @@ function TrendArrow({ trend }: { trend?: CarTrend }) {
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-function TelemetryTrace({ car, trend }: { car: CarTelemetry; trend?: CarTrend }) {
+export function TelemetryTrace({ car, trend }: { car: CarTelemetry; trend?: CarTrend }) {
   const points = trend?.points ?? [];
   // Calendar days covered, not snapshot count: a skipped day still sits on the axis.
   const days = points.length > 1 ? daysBetween(points[0]!.date, points.at(-1)!.date) + 1 : 0;
-  const tyreTone = car.tyreWear >= 70 ? 'alert' : car.tyreWear >= 40 ? 'warn' : 'ok';
+  const tyreTone = TONE[gaugeLevel(car.tyreWear, TELEMETRY_LIMITS.tyreWear)];
 
   return (
     <div className="trace" aria-live="polite">
       <div className="trace-head">
-        <span className="trace-title">TELEMETRY TRACE</span>
-        <span className="trace-meta mono">{car.epicKey} · {days ? `${days} DAYS` : 'TODAY'}</span>
+        <span className="trace-title"><span className="trace-key">{car.epicKey}</span> {car.name}</span>
+        <span className="trace-meta">{days ? `Last ${days} days` : 'Today'}</span>
       </div>
       {days === 0 ? (
         <p className="trace-empty">
@@ -110,7 +170,7 @@ function TelemetryTrace({ car, trend }: { car: CarTelemetry; trend?: CarTrend })
       ) : (
         <dl className="trace-rows">
           <TraceRow
-            name="DONE"
+            name="Done"
             values={points.map((p) => p.progress)}
             min={0}
             max={1}
@@ -118,16 +178,16 @@ function TelemetryTrace({ car, trend }: { car: CarTelemetry; trend?: CarTrend })
             label={`Progress from ${pct(points[0]!.progress)} to ${pct(car.progress)} over ${days} days`}
           />
           <TraceRow
-            name="PACE"
+            name="Pace"
             values={points.map((p) => p.pace)}
             min={0}
             max={Math.max(1.5, ...points.map((p) => p.pace))}
             value={car.pace.toFixed(2)}
-            tone={car.pace < 0.85 ? 'warn' : 'telemetry'}
+            tone={car.pace < TELEMETRY_LIMITS.pace.watch ? 'warn' : 'telemetry'}
             label={`Pace now ${car.pace.toFixed(2)}, 1.00 is on schedule`}
           />
           <TraceRow
-            name="TYRE"
+            name="Tyre"
             values={points.map((p) => p.tyreWear)}
             min={0}
             max={100}

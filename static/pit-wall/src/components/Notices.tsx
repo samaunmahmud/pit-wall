@@ -1,6 +1,6 @@
 import type { RaceNotice } from '@domain/types';
 
-const LABEL: Record<RaceNotice['severity'], string> = { blocking: 'RED FLAG', warning: 'YELLOW FLAG', info: 'NOTE' };
+const LABEL: Record<RaceNotice['severity'], string> = { blocking: 'Red flag', warning: 'Yellow flag', info: 'Note' };
 
 /** Caveats shown above the grid: the race still renders, but read it with these in mind. */
 export function NoticeStrip({ notices }: { notices: RaceNotice[] }) {
@@ -37,9 +37,9 @@ export function EmptyGrid({ notice, onOpenSetup, onRefresh, refreshing }: {
         <p className="state-detail">{notice.detail}</p>
         <div className="strategy-actions">
           <button type="button" className="primary-btn" onClick={onRefresh} disabled={refreshing}>
-            {refreshing ? 'CHECKING…' : 'CHECK AGAIN'}
+            {refreshing ? 'Checking…' : 'Check again'}
           </button>
-          <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">RACE SETUP</button>
+          <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">Race setup</button>
         </div>
       </section>
     </main>

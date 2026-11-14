@@ -74,19 +74,19 @@ export function SettingsPanel({ onClose, onSaved }: {
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <section ref={dialog} className="panel modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
         <div className="panel-title-row">
-          <h2 id="setup-title" className="panel-title">RACE SETUP</h2>
+          <h2 id="setup-title" className="panel-title">Race setup</h2>
           <button type="button" className="ghost-btn small" onClick={onClose} disabled={busy} aria-label="Close race setup">
             ESC
           </button>
         </div>
 
         {loadError && <p className="form-error" role="alert">Couldn't load the race setup. {loadError}</p>}
-        {!draft && !loadError && <p className="form-hint mono">LOADING SETUP…</p>}
+        {!draft && !loadError && <p className="form-hint mono">Loading setup…</p>}
 
         {draft && (
           <form className="setup-form" onSubmit={submit} noValidate>
             <Field
-              label="LIGHTS OUT"
+              label="Lights out"
               hint="When this release started. Work created after this counts as scope added mid-race."
               error={errors.raceStart}
             >
@@ -103,7 +103,7 @@ export function SettingsPanel({ onClose, onSaved }: {
               )}
             </Field>
 
-            <Field label="TARGET FINISH" hint="The release date you're racing to." error={errors.targetDate}>
+            <Field label="Target finish" hint="The release date you're racing to." error={errors.targetDate}>
               {(id, describedBy) => (
                 <input
                   id={id}
@@ -118,7 +118,7 @@ export function SettingsPanel({ onClose, onSaved }: {
             </Field>
 
             <Field
-              label="THROUGHPUT WINDOW · WEEKS"
+              label="Throughput window · weeks"
               hint="How many recent weeks of completed work the forecast learns from. Shorter reacts faster; longer is steadier."
               error={errors.throughputWeeks}
             >
@@ -139,7 +139,7 @@ export function SettingsPanel({ onClose, onSaved }: {
             </Field>
 
             <Field
-              label="BLOCKED STATUSES"
+              label="Blocked statuses"
               hint="Comma-separated. A status counts as blocked if its name contains any of these, e.g. Blocked, On hold."
               error={errors.blockedStatuses}
             >
@@ -160,7 +160,7 @@ export function SettingsPanel({ onClose, onSaved }: {
             </Field>
 
             <Field
-              label="BLOCKED LABELS"
+              label="Blocked labels"
               hint={
                 draft.blockedStatuses.length === 0 && draft.blockedLabels.length === 0
                   ? 'Both lists are empty, so nothing will count as blocked and tyre wear ignores blockers.'
@@ -186,7 +186,7 @@ export function SettingsPanel({ onClose, onSaved }: {
 
             <div className="field-pair">
               <Field
-                label="QUALIFYING · ITEMS"
+                label="Qualifying · items"
                 hint="Used when the board has no active sprint. Leave empty to switch off."
                 error={errors.commitmentItems}
               >
@@ -206,7 +206,7 @@ export function SettingsPanel({ onClose, onSaved }: {
                   />
                 )}
               </Field>
-              <Field label="OVER · DAYS" hint="Counted from today." error={errors.commitmentDays}>
+              <Field label="Over · days" hint="Counted from today." error={errors.commitmentDays}>
                 {(id, describedBy) => (
                   <input
                     id={id}
@@ -230,9 +230,9 @@ export function SettingsPanel({ onClose, onSaved }: {
 
             <div className="strategy-actions">
               <button type="submit" className="primary-btn" disabled={busy || hasErrors(errors)}>
-                {busy ? 'SAVING…' : 'SAVE SETUP'}
+                {busy ? 'Saving…' : 'Save setup'}
               </button>
-              <button type="button" className="ghost-btn" onClick={onClose} disabled={busy}>CANCEL</button>
+              <button type="button" className="ghost-btn" onClick={onClose} disabled={busy}>Cancel</button>
             </div>
           </form>
         )}
@@ -268,10 +268,10 @@ function RaceSummary({ config, valid }: { config: RaceConfig; valid: boolean }) 
   const daysLeft = Math.ceil((target - now) / DAY_MS);
   return (
     <dl className="setup-summary">
-      <div><dt>RACE LENGTH</dt><dd>{lengthWeeks} WK</dd></div>
-      <div><dt>ELAPSED</dt><dd>{elapsed}%</dd></div>
+      <div><dt>Race length</dt><dd>{lengthWeeks} wk</dd></div>
+      <div><dt>Elapsed</dt><dd>{elapsed}%</dd></div>
       <div>
-        <dt>{daysLeft >= 0 ? 'DAYS TO TARGET' : 'PAST TARGET'}</dt>
+        <dt>{daysLeft >= 0 ? 'Days to target' : 'Past target'}</dt>
         <dd className={daysLeft < 0 ? 'tone-alert' : ''}>{Math.abs(daysLeft)}</dd>
       </div>
     </dl>

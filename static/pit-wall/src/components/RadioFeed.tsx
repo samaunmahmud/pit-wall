@@ -15,12 +15,13 @@ function speak(text: string) {
 export function RadioFeed({ calls }: { calls: RadioCall[] }) {
   const [muted, setMuted] = useState(true);
   return (
-    <section className="panel radio">
-      <div className="panel-title-row">
-        <h2 className="panel-title">TEAM RADIO</h2>
+    <section className="panel panel-live radio" aria-labelledby="radio-title">
+      <div className="panel-head">
+        <h2 id="radio-title" className="panel-title">Team radio</h2>
+        <span className="panel-meta">{calls.length} {calls.length === 1 ? 'call' : 'calls'}</span>
         {canSpeak && (
-          <button className="ghost-btn" onClick={() => setMuted((m) => !m)}>
-            {muted ? '🔇 VOICE OFF' : '🔊 VOICE ON'}
+          <button type="button" className="ghost-btn small" onClick={() => setMuted((m) => !m)} aria-pressed={!muted}>
+            {muted ? 'Voice off' : 'Voice on'}
           </button>
         )}
       </div>
@@ -28,10 +29,10 @@ export function RadioFeed({ calls }: { calls: RadioCall[] }) {
         {calls.map((c) => (
           <li key={c.id} className={`radio-call prio-${c.priority}`}>
             <div className="radio-meta">
-              <span className="radio-prio">{c.priority === 'box' ? 'BOX BOX' : c.priority.toUpperCase()}</span>
+              <span className="radio-prio">{c.priority === 'box' ? 'BOX BOX' : c.priority === 'warning' ? 'WATCH' : 'INFO'}</span>
               {c.epicKey && <span className="radio-epic">{c.epicKey}</span>}
               {!muted && (
-                <button className="ghost-btn small" onClick={() => speak(c.message)} aria-label="Play radio call">
+                <button type="button" className="ghost-btn small play-btn" onClick={() => speak(c.message)} aria-label="Play radio call">
                   ▶
                 </button>
               )}

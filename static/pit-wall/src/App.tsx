@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { tyreTrendRadioCalls } from '@domain/radio';
+import { mostUrgentCall } from '@domain/raceStatus';
 import { hasReliableForecast } from '@domain/readiness';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, StrategyResult, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
 import { DebriefPanel } from './components/DebriefPanel';
 import { FailureScreen } from './components/FailureScreen';
+import { HeroStrip } from './components/HeroStrip';
 import { LoadingWall } from './components/LoadingWall';
 import { ForecastPanel } from './components/ForecastPanel';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
@@ -13,7 +15,7 @@ import { QualifyingPanel } from './components/QualifyingPanel';
 import { RadioFeed } from './components/RadioFeed';
 import { SettingsPanel } from './components/SettingsPanel';
 import { StrategyPanel } from './components/StrategyPanel';
-import { TimingTower } from './components/TimingTower';
+import { TelemetryTrace, TimingTower } from './components/TimingTower';
 import { TopBar } from './components/TopBar';
 import { Track } from './components/Track';
 
@@ -68,6 +70,13 @@ export default function App() {
     [race, trends],
   );
 
+  // Start on the car the radio is most worried about, so the circuit panel's
+  // telemetry trace shows the biggest problem without a click.
+  useEffect(() => {
+    if (!race || race.cars.length === 0) return;
+    setSelected((s) => (s && race.cars.some((c) => c.epicKey === s) ? s : mostUrgentCall(race.radio)?.epicKey ?? race.cars[0]!.epicKey));
+  }, [race]);
+
   const closeSetup = useCallback(() => setSetupOpen(false), []);
   const closeDebrief = useCallback(() => setDebriefOpen(false), []);
   const onSetupSaved = useCallback(() => {
@@ -82,23 +91,28 @@ export default function App() {
 
   const blocking = race.notices.find((n) => n.severity === 'blocking');
   const reliable = hasReliableForecast(race.notices);
+  const selectedCar = race.cars.find((c) => c.epicKey === selected);
 
   return (
     <div className="wall">
-      <TopBar
-        race={race}
-        reliable={reliable}
-        onOpenSetup={() => setSetupOpen(true)}
-        onOpenDebrief={() => setDebriefOpen(true)}
-      />
+      <TopBar race={race} onOpenSetup={() => setSetupOpen(true)} onOpenDebrief={() => setDebriefOpen(true)} />
       {blocking ? (
         <EmptyGrid notice={blocking} onOpenSetup={() => setSetupOpen(true)} onRefresh={load} refreshing={loading} />
       ) : (
         <>
+          <HeroStrip
+            forecast={race.forecast}
+            reliable={reliable}
+            radio={radio}
+            now={race.generatedAt}
+            onSelectEpic={setSelected}
+          />
           <NoticeStrip notices={race.notices} />
           <main className="grid">
             <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} />
-            <Track cars={race.cars} selected={selected} onSelect={setSelected} />
+            <Track cars={race.cars} selected={selected} onSelect={setSelected}>
+              {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} />}
+            </Track>
             <RadioFeed calls={radio} />
             <ForecastPanel
               forecast={strategy?.scenario ?? race.forecast}

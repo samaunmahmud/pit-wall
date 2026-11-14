@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { RaceState } from '@domain/types';
 
-export function TopBar({ race, reliable, onOpenSetup, onOpenDebrief }: {
+/** Brand, session clock and the two dialogs. The race numbers live in the hero strip below. */
+export function TopBar({ race, onOpenSetup, onOpenDebrief }: {
   race: RaceState;
-  /** False when there's no history to forecast from: show dashes, not a fake 0%. */
-  reliable: boolean;
   onOpenSetup: () => void;
   onOpenDebrief: () => void;
 }) {
@@ -14,40 +13,36 @@ export function TopBar({ race, reliable, onOpenSetup, onOpenDebrief }: {
     return () => clearInterval(t);
   }, []);
 
-  const pct = Math.round((race.forecast.onTimeProbability ?? 0) * 100);
-  const tone = !reliable ? undefined : pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'alert';
-
+  const live = race.source === 'live';
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="brand-mark" aria-hidden>▮▮</span>
-        <span className="brand-name">PIT WALL</span>
-        <span className="brand-sub">{race.projectKey} · RELEASE STRATEGY</span>
+        <BrandMark />
+        <span className="brand-name">Pit Wall</span>
+        <span className="brand-sub"><span className="brand-project">{race.projectKey}</span> Release strategy</span>
       </div>
-      <div className="topbar-stats">
-        <Stat label="TARGET" value={race.forecast.targetDate ?? '—'} />
-        <Stat label="P85 FINISH" value={reliable ? race.forecast.p85Date : '—'} />
-        <Stat label="ON-TIME" value={reliable ? `${pct}%` : '—'} tone={tone} />
-        <Stat label="SESSION" value={clock.toLocaleTimeString('en-GB')} />
-        <button type="button" className="ghost-btn" onClick={onOpenDebrief} aria-haspopup="dialog">
-          DEBRIEF
-        </button>
-        <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">
-          RACE SETUP
-        </button>
-        <span className={`badge ${race.source === 'live' ? 'badge-live' : 'badge-mock'}`}>
-          {race.source === 'live' ? '● LIVE' : '◌ MOCK'}
+      <div className="topbar-actions">
+        <span className="session" title="Session clock">
+          <span className="micro">Session</span>
+          <span className="mono">{clock.toLocaleTimeString('en-GB')}</span>
+        </span>
+        <button type="button" className="ghost-btn" onClick={onOpenDebrief} aria-haspopup="dialog">Debrief</button>
+        <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">Race setup</button>
+        <span className={`badge ${live ? 'badge-live' : 'badge-mock'}`}>
+          <span className="badge-dot" aria-hidden="true" />
+          {live ? 'Live' : 'Mock data'}
         </span>
       </div>
     </header>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+/** A generic chevron-and-bar mark: no real team or series branding. */
+export function BrandMark() {
   return (
-    <div className="stat">
-      <span className="stat-label">{label}</span>
-      <span className={`stat-value ${tone ? `tone-${tone}` : ''}`}>{value}</span>
-    </div>
+    <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 5h9l5 7-5 7H3l5-7z" className="brand-mark-a" />
+      <path d="M13 5h4l5 7-5 7h-4l5-7z" className="brand-mark-b" />
+    </svg>
   );
 }
