@@ -33,31 +33,31 @@ export interface Circuit extends TrackPath {
   pitExit: number;
 }
 
-export const CIRCUIT_VIEW = { width: 640, height: 320 } as const;
+export const CIRCUIT_VIEW = { width: 680, height: 352 } as const;
 
 /** Control points, clockwise on screen, starting at the start/finish line on the main straight. */
 export const CIRCUIT_POINTS: ReadonlyArray<readonly [number, number]> = [
-  [290, 278], // start / finish
-  [420, 278],
-  [505, 274], // end of the main straight
-  [552, 248], // turn 1
-  [566, 196],
-  [556, 120],
-  [536, 66], // into the hairpin
-  [500, 46],
-  [466, 64], // hairpin exit
-  [452, 110], // the dip
-  [418, 140],
-  [370, 126],
-  [330, 84],
-  [262, 56],
-  [176, 50], // back straight
-  [112, 66],
-  [82, 112], // top-left corner
-  [100, 158], // esses
-  [84, 204],
-  [104, 252],
-  [160, 276], // onto the main straight
+  [310, 296], // start / finish
+  [440, 296],
+  [525, 292], // end of the main straight
+  [572, 266], // turn 1
+  [586, 214],
+  [576, 138],
+  [556, 84], // into the hairpin
+  [520, 64],
+  [486, 82], // hairpin exit
+  [478, 116], // the dip
+  [440, 132],
+  [394, 124],
+  [350, 102],
+  [282, 74],
+  [196, 68], // back straight
+  [132, 84],
+  [102, 130], // top-left corner
+  [120, 176], // esses
+  [104, 222],
+  [124, 270],
+  [180, 294], // onto the main straight
 ];
 
 type Pt = { x: number; y: number };

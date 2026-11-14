@@ -33,6 +33,8 @@ export const CROSS_LANE_GAP = SAME_LANE_GAP / 2;
  * finished cars park just before it, so the two groups can't meet across the line.
  */
 export const LINE_CLEARANCE = SAME_LANE_GAP / 2;
+/** Extra track distance between same-lane chips on a measured path, in viewBox units. */
+const CHIP_MARGIN = 24;
 
 const LABEL_CHAR_WIDTH = 6.4; // 10px bold monospace, slightly generous
 const LABEL_HEIGHT = 12;
@@ -64,8 +66,8 @@ export interface LabelStyle {
 }
 
 export const TEXT_LABEL: LabelStyle = { charWidth: LABEL_CHAR_WIDTH, padX: 0, height: LABEL_HEIGHT };
-/** Number-plate chip: 10px bold text, padding either side plus the status edge. */
-export const CHIP_LABEL: LabelStyle = { charWidth: 6, padX: 6, height: 16 };
+/** Number-plate chip: 13-unit bold text (scaled with the circuit), padding either side plus the status edge. */
+export const CHIP_LABEL: LabelStyle = { charWidth: 7.6, padX: 8, height: 21 };
 
 export interface Box {
   x0: number;
@@ -113,8 +115,13 @@ export function layoutTrack(
   label: LabelStyle = TEXT_LABEL,
 ): CarSlot[] {
   if (cars.length === 0) return [];
-  const lo = LINE_CLEARANCE;
-  const hi = 1 - LINE_CLEARANCE;
+  // On a measured path, wide chips need more room than the default gap: a car in the
+  // same lane is at least one chip (plus a margin) further along the track.
+  const widest = Math.max(...cars.map((c) => labelSize(c.key, label).w));
+  const sameGap = 'length' in g ? Math.max(SAME_LANE_GAP, (widest + CHIP_MARGIN) / g.length) : SAME_LANE_GAP;
+  const crossGap = sameGap / 2;
+  const lo = sameGap / 2;
+  const hi = 1 - lo;
   const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
   // Trailing car first. Ties: lower in the tower = further back.
@@ -122,10 +129,10 @@ export function layoutTrack(
     .map((c, towerIndex) => ({ key: c.key, p: clamp(Number.isFinite(c.progress) ? c.progress : 0, lo, hi), towerIndex }))
     .sort((a, b) => a.p - b.p || b.towerIndex - a.towerIndex);
 
-  // Grids: runs of cars each closer than SAME_LANE_GAP to the one ahead.
+  // Grids: runs of cars each closer than the same-lane gap to the one ahead.
   const gridId: number[] = [0];
   for (let i = 1; i < order.length; i++) {
-    gridId.push(order[i]!.p - order[i - 1]!.p < SAME_LANE_GAP ? gridId[i - 1]! : gridId[i - 1]! + 1);
+    gridId.push(order[i]!.p - order[i - 1]!.p < sameGap ? gridId[i - 1]! : gridId[i - 1]! + 1);
   }
   const gridSize = new Map<number, number>();
   for (const id of gridId) gridSize.set(id, (gridSize.get(id) ?? 0) + 1);
@@ -139,7 +146,7 @@ export function layoutTrack(
   }
 
   // Minimum gap from car i-1 to car i. Shrunk evenly if a huge field can't fit in one lap.
-  const steps = order.map((_, i) => (i === 0 ? 0 : gridId[i] === gridId[i - 1] ? CROSS_LANE_GAP : SAME_LANE_GAP));
+  const steps = order.map((_, i) => (i === 0 ? 0 : gridId[i] === gridId[i - 1] ? crossGap : sameGap));
   const needed = steps.reduce((s, x) => s + x, 0);
   const scale = needed > hi - lo ? (hi - lo) / needed : 1;
 
@@ -167,6 +174,8 @@ export function layoutTrack(
   }
 
   const slots: CarSlot[] = [];
+  /** Unit direction each label was pushed out in, for the nudge pass below. */
+  const push: Array<{ x: number; y: number }> = [];
   for (const b of blocks) {
     b.offsets.forEach((off, j) => {
       const i = b.first + j;
@@ -177,6 +186,7 @@ export function layoutTrack(
       const y = pt.y + pt.ny * LANE_OFFSET * lane;
       // Inner-lane labels go inside the track, everything else outside.
       const dir = lane === -1 ? -1 : 1;
+      push.push({ x: pt.nx * dir, y: pt.ny * dir });
       const { w, h } = labelSize(order[i]!.key, label);
       const reach = CAR_RADIUS + LABEL_GAP + (Math.abs(pt.nx) * w + Math.abs(pt.ny) * h) / 2;
       slots.push({
@@ -192,5 +202,39 @@ export function layoutTrack(
       });
     });
   }
+  if ('length' in g) nudgeApart(slots, push);
   return slots;
+}
+
+const NUDGE_STEP = 2;
+const NUDGE_ROUNDS = 40;
+/** Same 1px breathing room on each side that the readability tests use. */
+const NUDGE_MARGIN = 1;
+
+const touching = (a: Box, b: Box) =>
+  a.x0 - NUDGE_MARGIN < b.x1 + NUDGE_MARGIN && b.x0 - NUDGE_MARGIN < a.x1 + NUDGE_MARGIN &&
+  a.y0 - NUDGE_MARGIN < b.y1 + NUDGE_MARGIN && b.y0 - NUDGE_MARGIN < a.y1 + NUDGE_MARGIN;
+
+/**
+ * On a free-form path, tight curves can still squeeze two labels together on the
+ * inside of a bend. Slide the later one (further round the lap) a little further out
+ * from its car until nothing touches. Cars never move; only their labels do.
+ */
+function nudgeApart(slots: CarSlot[], push: Array<{ x: number; y: number }>) {
+  for (let round = 0; round < NUDGE_ROUNDS; round++) {
+    let moved = false;
+    for (let i = 0; i < slots.length; i++) {
+      for (let j = 0; j < slots.length; j++) {
+        if (i === j) continue;
+        const a = slots[i]!;
+        const b = slots[j]!;
+        const clash = (i < j && touching(labelBox(a), labelBox(b))) || touching(labelBox(b), carBox(a));
+        if (!clash) continue;
+        b.labelX += push[j]!.x * NUDGE_STEP;
+        b.labelY += push[j]!.y * NUDGE_STEP;
+        moved = true;
+      }
+    }
+    if (!moved) return;
+  }
 }
