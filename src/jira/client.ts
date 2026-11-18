@@ -3,9 +3,17 @@ import api, { route } from '@forge/api';
 import { failureCodeFromStatus, type FailureCode } from '../domain/failure';
 import type { Epic, WorkItem } from '../domain/types';
 import type { ActiveSprint } from '../domain/qualifying';
-import type { AdfDoc } from '../domain/jiraChanges';
+import { pickNextSprint, type AdfDoc, type FutureSprint } from '../domain/jiraChanges';
 import { describeReport, emptyReport, toEpic, toWorkItem, type RawIssue } from './mapping';
-import { describeSprintReport, findSprintFieldId, toActiveSprint, type RawSprintIssue, type SprintReport } from './sprint';
+import {
+  describeSprintReport,
+  findSprintFieldId,
+  toActiveSprint,
+  toFutureSprints,
+  toScrumBoardIds,
+  type RawSprintIssue,
+  type SprintReport,
+} from './sprint';
 
 /**
  * Thin Jira REST layer. Everything Jira-shaped is converted to domain types here,
@@ -142,4 +150,43 @@ export async function addIssueComment(issueKey: string, body: AdfDoc): Promise<{
   if (!res.ok) throw await toJiraError(res);
   const created = (await res.json().catch(() => ({}))) as { id?: unknown };
   return { id: typeof created.id === 'string' ? created.id : null };
+}
+
+// ---------- Sprints (Jira Software agile API, needs the *:jira-software scopes) ----------
+
+/** Boards checked per project. A project rarely has more than one or two scrum boards. */
+const MAX_BOARDS = 5;
+
+async function getJson(path: ReturnType<typeof route>): Promise<unknown> {
+  const res = await api.asUser().requestJira(path, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw await toJiraError(res);
+  return res.json();
+}
+
+/**
+ * The project's next sprint (not started yet), read as the user so they only
+ * see boards and sprints they can view. Null when the project has no scrum
+ * board or no future sprint.
+ */
+export async function fetchNextSprint(projectKey: string): Promise<FutureSprint | null> {
+  const boards = toScrumBoardIds(
+    await getJson(route`/rest/agile/1.0/board?projectKeyOrId=${projectKey}&type=scrum&maxResults=${MAX_BOARDS}`),
+  );
+  const pages: unknown[] = [];
+  for (const boardId of boards) {
+    pages.push(await getJson(route`/rest/agile/1.0/board/${boardId}/sprint?state=future&maxResults=50`));
+  }
+  const future = toFutureSprints(pages);
+  console.log(`Jira next sprint ${projectKey}: scrumBoards=${boards.length} futureSprints=${future.length}`);
+  return pickNextSprint(future);
+}
+
+/** Moves one issue into a sprint (open or future only, per the API). Jira answers 204. */
+export async function moveIssueToSprint(sprintId: number, issueKey: string): Promise<void> {
+  const res = await api.asUser().requestJira(route`/rest/agile/1.0/sprint/${sprintId}/issue`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ issues: [issueKey] }),
+  });
+  if (!res.ok) throw await toJiraError(res);
 }

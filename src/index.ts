@@ -5,6 +5,7 @@ export {
   draftUpdateAction,
   flagBlockedAction,
   forecastAction,
+  moveToNextSprintAction,
   riskAction,
   simulateAction,
 } from './actions/rovoActions';

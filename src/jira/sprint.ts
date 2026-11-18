@@ -1,9 +1,12 @@
 import type { ActiveSprint } from '../domain/qualifying';
+import type { FutureSprint } from '../domain/jiraChanges';
 
 /**
  * Raw Jira sprint data -> the domain's ActiveSprint. Pure and tolerant, like
  * mapping.ts. Sprints are read through ordinary issue search (the Sprint custom
  * field plus `sprint in openSprints()`), so no Jira Software scopes are needed.
+ * The board/future-sprint mappers at the bottom feed the move-to-next-sprint
+ * write action, which does use the agile API and its scopes.
  */
 
 /** The Sprint field's custom type, the same on every Jira Cloud site; its id is not. */
@@ -31,6 +34,7 @@ interface RawSprint {
   id?: number | string | null;
   name?: string | null;
   state?: string | null;
+  startDate?: string | null;
   endDate?: string | null;
 }
 
@@ -102,4 +106,43 @@ export function toActiveSprint(
 export function describeSprintReport(projectKey: string, r: SprintReport, found: boolean): string {
   const flags = (['noSprintValue', 'sprintWithoutEndDate'] as const).filter((k) => r[k] > 0).map((k) => `${k}=${r[k]}`);
   return `Jira sprint ${projectKey}: issues=${r.issues} activeSprints=${r.activeSprints} found=${found}${flags.length ? ' ' + flags.join(' ') : ''}`;
+}
+
+// ---------- Boards and future sprints (Jira Software agile API) ----------
+
+export interface RawBoard {
+  id?: number | string | null;
+  type?: string | null;
+}
+
+/** Scrum board ids from a `GET /rest/agile/1.0/board` page. Kanban boards have no sprints. */
+export function toScrumBoardIds(page: unknown): number[] {
+  const values = (page as { values?: unknown } | null)?.values;
+  if (!Array.isArray(values)) return [];
+  return (values as RawBoard[])
+    .filter((b) => b?.type?.toLowerCase() === 'scrum')
+    .map((b) => Number(b.id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+}
+
+/**
+ * Future sprints from `GET /rest/agile/1.0/board/{id}/sprint?state=future`
+ * pages, in board order, de-duplicated (a sprint can show on several boards).
+ */
+export function toFutureSprints(pages: unknown[]): FutureSprint[] {
+  const out: FutureSprint[] = [];
+  const seen = new Set<number>();
+  for (const page of pages) {
+    const values = (page as { values?: unknown } | null)?.values;
+    if (!Array.isArray(values)) continue;
+    for (const s of values as RawSprint[]) {
+      const id = Number(s?.id);
+      if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
+      // The state filter is on the request, but don't trust it blindly.
+      if (s.state && s.state.toLowerCase() !== 'future') continue;
+      seen.add(id);
+      out.push({ id, name: s.name?.trim() || `Sprint ${id}`, startDate: s.startDate ?? null });
+    }
+  }
+  return out;
 }

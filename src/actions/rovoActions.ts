@@ -1,8 +1,17 @@
 import { FAILURE_COPY } from '../domain/failure';
 import { hasReliableForecast } from '../domain/readiness';
 import { buildStakeholderUpdate, renderStakeholderUpdate } from '../domain/stakeholderUpdate';
-import { isConfirmed, normalizeIssueKey, planComment, planFlagBlocked, projectKeyOf, toAdf, type PlanResult } from '../domain/jiraChanges';
-import { addIssueComment, addIssueLabel, JiraRequestError } from '../jira/client';
+import {
+  isConfirmed,
+  normalizeIssueKey,
+  planComment,
+  planFlagBlocked,
+  planMoveToNextSprint,
+  projectKeyOf,
+  toAdf,
+  type PlanResult,
+} from '../domain/jiraChanges';
+import { addIssueComment, addIssueLabel, fetchNextSprint, JiraRequestError, moveIssueToSprint } from '../jira/client';
 import { getRaceState, getRiskRadar, runStrategy } from '../raceService';
 import { getRaceConfig } from '../storage/snapshots';
 
@@ -133,7 +142,13 @@ const CONFIRM_INSTRUCTION =
 async function confirmThenWrite(plan: PlanResult, code: unknown, write: () => Promise<void>) {
   if (!plan.ok) return { status: 'invalid' as const, reason: plan.reason };
   const { change } = plan;
-  const preview = { issueKey: change.issueKey, summary: change.summary, label: change.label, comment: change.text };
+  const preview = {
+    issueKey: change.issueKey,
+    summary: change.summary,
+    label: change.label,
+    comment: change.text,
+    sprint: change.sprintName,
+  };
   if (!isConfirmed(change, code)) {
     const stale = typeof code === 'string' && code.trim() !== '';
     return {
@@ -167,5 +182,16 @@ export const commentAction = (payload: ActionPayload) => guarded(async () => {
   const plan = planComment(payload.issueKey, payload.comment);
   return confirmThenWrite(plan, payload.confirmationCode, async () => {
     if (plan.ok) await addIssueComment(plan.change.issueKey, toAdf(plan.change.text!));
+  });
+});
+
+/** Moves one issue into the project's next (not yet started) sprint, after confirmation. */
+export const moveToNextSprintAction = (payload: ActionPayload) => guarded(async () => {
+  const issueKey = normalizeIssueKey(payload.issueKey);
+  // Looked up again on the confirming call: if the next sprint changed, the code won't match.
+  const next = issueKey ? await fetchNextSprint(projectKeyOf(issueKey)) : null;
+  const plan = planMoveToNextSprint(payload.issueKey, next);
+  return confirmThenWrite(plan, payload.confirmationCode, async () => {
+    if (plan.ok) await moveIssueToSprint(plan.change.sprintId!, plan.change.issueKey);
   });
 });

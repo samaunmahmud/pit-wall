@@ -9,7 +9,7 @@
  * skip, and stops the content changing between preview and write.
  */
 
-export type ChangeKind = 'flag_blocked' | 'comment';
+export type ChangeKind = 'flag_blocked' | 'comment' | 'move_to_sprint';
 
 export interface PlannedChange {
   kind: ChangeKind;
@@ -18,6 +18,9 @@ export interface PlannedChange {
   label?: string;
   /** comment: the comment text, as posted. */
   text?: string;
+  /** move_to_sprint: the target sprint. */
+  sprintId?: number;
+  sprintName?: string;
   /** One plain sentence describing the change, for the user to confirm. */
   summary: string;
   confirmationCode: string;
@@ -105,6 +108,51 @@ export function planComment(rawIssueKey: unknown, rawText: unknown): PlanResult 
       text,
       summary: `Post this comment on ${issueKey} under your name.`,
       confirmationCode: codeFor(['comment', issueKey, text]),
+    },
+  };
+}
+
+/** A sprint that hasn't started yet, as listed on a board. */
+export interface FutureSprint {
+  id: number;
+  name: string;
+  /** Often unset until someone plans the sprint. */
+  startDate: string | null;
+}
+
+/**
+ * The next sprint: the earliest planned start date wins; sprints with no start
+ * date come after those, in the order the board lists them (its backlog order).
+ */
+export function pickNextSprint(sprints: FutureSprint[]): FutureSprint | null {
+  const startOf = (s: FutureSprint) => {
+    const ms = s.startDate ? Date.parse(s.startDate) : Number.NaN;
+    return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+  };
+  // Array.sort is stable, so equal (or missing) start dates keep board order.
+  return [...sprints].sort((a, b) => startOf(a) - startOf(b))[0] ?? null;
+}
+
+/** Move one issue into the next sprint. `next` is null when the project has none. */
+export function planMoveToNextSprint(rawIssueKey: unknown, next: FutureSprint | null): PlanResult {
+  const issueKey = normalizeIssueKey(rawIssueKey);
+  if (!issueKey) return { ok: false, reason: 'That is not a Jira issue key (expected something like PIT-12).' };
+  if (!next) {
+    return {
+      ok: false,
+      reason: 'This project has no upcoming sprint to move it into. Create one in the board backlog first.',
+    };
+  }
+  return {
+    ok: true,
+    change: {
+      kind: 'move_to_sprint',
+      issueKey,
+      sprintId: next.id,
+      sprintName: next.name,
+      summary: `Move ${issueKey} into the next sprint, "${next.name}".`,
+      // Includes the sprint id, so a different next sprint needs a new confirmation.
+      confirmationCode: codeFor(['move_to_sprint', issueKey, String(next.id)]),
     },
   };
 }

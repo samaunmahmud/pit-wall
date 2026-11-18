@@ -30,7 +30,8 @@ modules:
         recommendation. Always call the forecast-release or risk-radar action
         before making claims about dates or risk. Never invent numbers. When the
         user asks "what if", call simulate-strategy. To change Jira, call
-        flag-blocked or comment-on-issue without a confirmationCode first: it
+        flag-blocked, comment-on-issue or move-to-next-sprint without a
+        confirmationCode first: it
         changes nothing and returns a preview. Show the user that preview word
         for word and ask them to confirm; call again with the returned
         confirmationCode only after they clearly say yes, never on your own.
@@ -50,6 +51,7 @@ modules:
         - Give me a race report for this release.
         - Draft a status update for stakeholders.
         - Flag an issue as blocked.
+        - Push an issue to the next sprint.
       actions:
         - forecast-release
         - risk-radar
@@ -57,6 +59,7 @@ modules:
         - draft-update
         - flag-blocked
         - comment-on-issue
+        - move-to-next-sprint
 
   action:
     - key: forecast-release
@@ -175,6 +178,26 @@ modules:
           type: string
           required: false
           description: The code from the preview. Only send it after the user has confirmed.
+    - key: move-to-next-sprint
+      name: Move issue to next sprint
+      function: action-next-sprint
+      actionVerb: UPDATE
+      description: >-
+        Moves a Jira issue into its project's next sprint (the first one not
+        started yet). Call without confirmationCode to get a preview naming the
+        sprint (no change is made); call again with the returned
+        confirmationCode after the user confirms.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. PIT-12.
+        confirmationCode:
+          title: Confirmation code
+          type: string
+          required: false
+          description: The code from the preview. Only send it after the user has confirmed.
 
   # ---------- Atlassian-hosted LLM (no data egress) ----------
   llm:
@@ -203,6 +226,8 @@ modules:
       handler: index.flagBlockedAction
     - key: action-comment
       handler: index.commentAction
+    - key: action-next-sprint
+      handler: index.moveToNextSprintAction
     - key: snapshot
       handler: index.snapshotTrigger
 
@@ -216,6 +241,12 @@ permissions:
     - write:jira-work
     - read:jira-user
     - storage:app
+    # Jira Software agile API, for move-to-next-sprint (granular scopes per the
+    # agile OpenAPI spec: list boards, list sprints, move issues to a sprint).
+    - read:board-scope:jira-software
+    - read:project:jira
+    - read:sprint:jira-software
+    - write:sprint:jira-software
   content:
     styles:
       - unsafe-inline
