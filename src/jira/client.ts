@@ -10,7 +10,7 @@ import {
   findSprintFieldId,
   toActiveSprint,
   toFutureSprints,
-  toScrumBoardIds,
+  toSprintBoardIds,
   type RawSprintIssue,
   type SprintReport,
 } from './sprint';
@@ -154,7 +154,7 @@ export async function addIssueComment(issueKey: string, body: AdfDoc): Promise<{
 
 // ---------- Sprints (Jira Software agile API, needs the *:jira-software scopes) ----------
 
-/** Boards checked per project. A project rarely has more than one or two scrum boards. */
+/** Boards checked per project. A project rarely has more than one or two. */
 const MAX_BOARDS = 5;
 
 async function getJson(path: ReturnType<typeof route>): Promise<unknown> {
@@ -169,15 +169,25 @@ async function getJson(path: ReturnType<typeof route>): Promise<unknown> {
  * board or no future sprint.
  */
 export async function fetchNextSprint(projectKey: string): Promise<FutureSprint | null> {
-  const boards = toScrumBoardIds(
-    await getJson(route`/rest/agile/1.0/board?projectKeyOrId=${projectKey}&type=scrum&maxResults=${MAX_BOARDS}`),
+  // No type filter on the request: team-managed boards are "simple", not "scrum".
+  const boards = toSprintBoardIds(
+    await getJson(route`/rest/agile/1.0/board?projectKeyOrId=${projectKey}&maxResults=${MAX_BOARDS}`),
   );
   const pages: unknown[] = [];
+  let noSprints = 0;
   for (const boardId of boards) {
-    pages.push(await getJson(route`/rest/agile/1.0/board/${boardId}/sprint?state=future&maxResults=50`));
+    try {
+      pages.push(await getJson(route`/rest/agile/1.0/board/${boardId}/sprint?state=future&maxResults=50`));
+    } catch (err) {
+      // A board with sprints switched off answers 400; that just means "no sprints here".
+      if (!(err instanceof JiraRequestError) || err.status !== 400) throw err;
+      noSprints++;
+    }
   }
   const future = toFutureSprints(pages);
-  console.log(`Jira next sprint ${projectKey}: scrumBoards=${boards.length} futureSprints=${future.length}`);
+  console.log(
+    `Jira next sprint ${projectKey}: boards=${boards.length} withoutSprints=${noSprints} futureSprints=${future.length}`,
+  );
   return pickNextSprint(future);
 }
 

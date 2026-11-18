@@ -115,12 +115,16 @@ export interface RawBoard {
   type?: string | null;
 }
 
-/** Scrum board ids from a `GET /rest/agile/1.0/board` page. Kanban boards have no sprints. */
-export function toScrumBoardIds(page: unknown): number[] {
+/**
+ * Ids of boards that can hold sprints, from a `GET /rest/agile/1.0/board` page.
+ * Company-managed scrum boards say "scrum"; team-managed boards say "simple"
+ * even with sprints switched on (seen live on PIT). Kanban boards never have sprints.
+ */
+export function toSprintBoardIds(page: unknown): number[] {
   const values = (page as { values?: unknown } | null)?.values;
   if (!Array.isArray(values)) return [];
   return (values as RawBoard[])
-    .filter((b) => b?.type?.toLowerCase() === 'scrum')
+    .filter((b) => ['scrum', 'simple'].includes(b?.type?.toLowerCase() ?? ''))
     .map((b) => Number(b.id))
     .filter((id) => Number.isInteger(id) && id > 0);
 }

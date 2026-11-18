@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pickNextSprint, planMoveToNextSprint, type FutureSprint } from '../src/domain/jiraChanges';
-import { toFutureSprints, toScrumBoardIds } from '../src/jira/sprint';
+import { toFutureSprints, toSprintBoardIds } from '../src/jira/sprint';
 
 const sprint = (id: number, name: string, startDate: string | null = null): FutureSprint => ({ id, name, startDate });
 
@@ -43,11 +43,16 @@ describe('planMoveToNextSprint', () => {
 });
 
 describe('agile API mappers', () => {
-  it('keeps scrum boards only', () => {
+  it('keeps boards that can hold sprints: scrum and team-managed "simple", never kanban', () => {
     const page = { values: [{ id: 84, type: 'scrum' }, { id: 92, type: 'kanban' }, { id: '5', type: 'SCRUM' }, { type: 'scrum' }] };
-    expect(toScrumBoardIds(page)).toEqual([84, 5]);
-    expect(toScrumBoardIds(null)).toEqual([]);
-    expect(toScrumBoardIds({ values: 'nope' })).toEqual([]);
+    expect(toSprintBoardIds(page)).toEqual([84, 5]);
+    expect(toSprintBoardIds(null)).toEqual([]);
+    expect(toSprintBoardIds({ values: 'nope' })).toEqual([]);
+  });
+
+  it('team-managed board, as PIT returns it live', () => {
+    const page = { maxResults: 50, startAt: 0, total: 1, isLast: true, values: [{ id: 1, name: 'SCRUM board', type: 'simple' }] };
+    expect(toSprintBoardIds(page)).toEqual([1]);
   });
 
   it('future sprints: board order, de-duplicated, non-future dropped, names defaulted', () => {
