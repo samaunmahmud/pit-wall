@@ -1,8 +1,10 @@
 import { FAILURE_COPY } from '../domain/failure';
 import { hasReliableForecast } from '../domain/readiness';
 import { buildStakeholderUpdate, renderStakeholderUpdate } from '../domain/stakeholderUpdate';
-import { JiraRequestError } from '../jira/client';
+import { isConfirmed, normalizeIssueKey, planComment, planFlagBlocked, projectKeyOf, toAdf, type PlanResult } from '../domain/jiraChanges';
+import { addIssueComment, addIssueLabel, JiraRequestError } from '../jira/client';
 import { getRaceState, getRiskRadar, runStrategy } from '../raceService';
+import { getRaceConfig } from '../storage/snapshots';
 
 /**
  * Rovo action handlers. Inputs arrive on the payload as declared in manifest.yml.
@@ -15,6 +17,9 @@ interface ActionPayload {
   targetDate?: string;
   cutEpics?: string;
   capacityChangePct?: number;
+  issueKey?: string;
+  comment?: string;
+  confirmationCode?: string;
   context?: unknown;
 }
 
@@ -112,4 +117,55 @@ export const simulateAction = (payload: ActionPayload) => guarded(async () => {
 export const draftUpdateAction = (payload: ActionPayload) => guarded(async () => {
   const update = buildStakeholderUpdate(await getRaceState(requireProject(payload)));
   return { ...update, text: renderStakeholderUpdate(update) };
+});
+
+// ---------- Write actions: preview first, write only with the echoed code ----------
+
+const CONFIRM_INSTRUCTION =
+  'Nothing has changed yet. Show the user the summary (and the comment text, if any) and ask them to confirm. ' +
+  'Only if they clearly say yes, call this action again with the same inputs plus this confirmationCode.';
+
+/**
+ * The shared handshake. Without the plan's code it only returns the preview;
+ * with it, it runs `write` once and reports what changed. A stale code (the
+ * content changed since the preview) gets a fresh preview, never a write.
+ */
+async function confirmThenWrite(plan: PlanResult, code: unknown, write: () => Promise<void>) {
+  if (!plan.ok) return { status: 'invalid' as const, reason: plan.reason };
+  const { change } = plan;
+  const preview = { issueKey: change.issueKey, summary: change.summary, label: change.label, comment: change.text };
+  if (!isConfirmed(change, code)) {
+    const stale = typeof code === 'string' && code.trim() !== '';
+    return {
+      status: 'needs_confirmation' as const,
+      ...preview,
+      confirmationCode: change.confirmationCode,
+      instruction: stale
+        ? `The change differs from the one previewed, so it needs a new confirmation. ${CONFIRM_INSTRUCTION}`
+        : CONFIRM_INSTRUCTION,
+    };
+  }
+  await write();
+  // Kind and key only: no comment text or people in the logs.
+  console.log(`Rovo write ${change.kind} ${change.issueKey}: done`);
+  return { status: 'done' as const, ...preview };
+}
+
+/** Adds the project's blocked label to one issue (after confirmation). */
+export const flagBlockedAction = (payload: ActionPayload) => guarded(async () => {
+  const issueKey = normalizeIssueKey(payload.issueKey);
+  // The label comes from the issue's own project setup, so read that first.
+  const labels = issueKey ? (await getRaceConfig(projectKeyOf(issueKey))).blockedLabels : [];
+  const plan = planFlagBlocked(payload.issueKey, labels);
+  return confirmThenWrite(plan, payload.confirmationCode, async () => {
+    if (plan.ok) await addIssueLabel(plan.change.issueKey, plan.change.label!);
+  });
+});
+
+/** Posts a comment on one issue as the user (after confirmation). */
+export const commentAction = (payload: ActionPayload) => guarded(async () => {
+  const plan = planComment(payload.issueKey, payload.comment);
+  return confirmThenWrite(plan, payload.confirmationCode, async () => {
+    if (plan.ok) await addIssueComment(plan.change.issueKey, toAdf(plan.change.text!));
+  });
 });

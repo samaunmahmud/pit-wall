@@ -3,6 +3,7 @@ import api, { route } from '@forge/api';
 import { failureCodeFromStatus, type FailureCode } from '../domain/failure';
 import type { Epic, WorkItem } from '../domain/types';
 import type { ActiveSprint } from '../domain/qualifying';
+import type { AdfDoc } from '../domain/jiraChanges';
 import { describeReport, emptyReport, toEpic, toWorkItem, type RawIssue } from './mapping';
 import { describeSprintReport, findSprintFieldId, toActiveSprint, type RawSprintIssue, type SprintReport } from './sprint';
 
@@ -116,4 +117,29 @@ export async function fetchActiveSprint(projectKey: string, as: Requester = 'use
     console.warn(`Jira sprint ${projectKey}: lookup failed, using the race setup commitment`, err);
     return null;
   }
+}
+
+// ---------- Writes (race engineer actions). Always as the user, so Jira applies
+// their permissions and shows the change under their name. ----------
+
+/** Adds one label, keeping the others. Adding a label the issue already has is a no-op. */
+export async function addIssueLabel(issueKey: string, label: string): Promise<void> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}`, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ update: { labels: [{ add: label }] } }),
+  });
+  if (!res.ok) throw await toJiraError(res);
+}
+
+/** Posts a comment; `body` is Atlassian Document Format (required by the v3 API). */
+export async function addIssueComment(issueKey: string, body: AdfDoc): Promise<{ id: string | null }> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body }),
+  });
+  if (!res.ok) throw await toJiraError(res);
+  const created = (await res.json().catch(() => ({}))) as { id?: unknown };
+  return { id: typeof created.id === 'string' ? created.id : null };
 }

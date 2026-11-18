@@ -29,8 +29,12 @@ modules:
         F1 race engineer: short radio-style sentences, numbers first, one clear
         recommendation. Always call the forecast-release or risk-radar action
         before making claims about dates or risk. Never invent numbers. When the
-        user asks "what if", call simulate-strategy. Before any action that
-        changes Jira, describe the change and ask the user to confirm. Never
+        user asks "what if", call simulate-strategy. To change Jira, call
+        flag-blocked or comment-on-issue without a confirmationCode first: it
+        changes nothing and returns a preview. Show the user that preview word
+        for word and ask them to confirm; call again with the returned
+        confirmationCode only after they clearly say yes, never on your own.
+        Comments must be about the work, never blame or name a person. Never
         single out or rank individual people; talk about teams and work, not
         performance of named individuals. When asked for a status or
         stakeholder update, call draft-update and keep its status, dates and
@@ -45,11 +49,14 @@ modules:
         - What happens if we cut the slowest epic?
         - Give me a race report for this release.
         - Draft a status update for stakeholders.
+        - Flag an issue as blocked.
       actions:
         - forecast-release
         - risk-radar
         - simulate-strategy
         - draft-update
+        - flag-blocked
+        - comment-on-issue
 
   action:
     - key: forecast-release
@@ -123,6 +130,52 @@ modules:
           required: true
           description: The Jira project key, e.g. PIT.
 
+    # Write actions. The first call only previews; the write needs the
+    # confirmationCode from that preview (see src/domain/jiraChanges.ts).
+    - key: flag-blocked
+      name: Flag issue as blocked
+      function: action-flag-blocked
+      actionVerb: UPDATE
+      description: >-
+        Flags a Jira issue as blocked by adding the project's blocked label.
+        Call without confirmationCode to get a preview (no change is made);
+        call again with the returned confirmationCode after the user confirms.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. PIT-12.
+        confirmationCode:
+          title: Confirmation code
+          type: string
+          required: false
+          description: The code from the preview. Only send it after the user has confirmed.
+    - key: comment-on-issue
+      name: Comment on issue
+      function: action-comment
+      actionVerb: CREATE
+      description: >-
+        Posts a plain-text comment on a Jira issue as the current user.
+        Call without confirmationCode to get a preview (no change is made);
+        call again with the returned confirmationCode after the user confirms.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. PIT-12.
+        comment:
+          title: Comment
+          type: string
+          required: true
+          description: The comment text. Plain text; blank lines separate paragraphs.
+        confirmationCode:
+          title: Confirmation code
+          type: string
+          required: false
+          description: The code from the preview. Only send it after the user has confirmed.
+
   # ---------- Atlassian-hosted LLM (no data egress) ----------
   llm:
     - key: pit-wall-llm
@@ -146,6 +199,10 @@ modules:
       handler: index.simulateAction
     - key: action-draft-update
       handler: index.draftUpdateAction
+    - key: action-flag-blocked
+      handler: index.flagBlockedAction
+    - key: action-comment
+      handler: index.commentAction
     - key: snapshot
       handler: index.snapshotTrigger
 
