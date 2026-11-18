@@ -15,6 +15,7 @@
     "lint": "forge lint",
     "deploy": "npm run build:ui && forge deploy",
     "seed:init": "node scripts/seed/seed-demo.mjs init",
+    "seed:sprints": "node scripts/seed/seed-demo.mjs sprints",
     "seed:tick": "node scripts/seed/seed-demo.mjs tick"
   },
   "dependencies": {
