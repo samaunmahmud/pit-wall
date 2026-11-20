@@ -440,7 +440,7 @@ b, strong { font-weight: 700; }
 .strategy { display: flex; flex-direction: column; gap: 14px; }
 .strategy .panel-head { margin-bottom: 0; }
 .strategy-live { margin-left: auto; }
-.cut-cards { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.cut-cards { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 .cut-card {
   position: relative; display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-width: 0;
   padding: 10px 12px; border-radius: 6px; background: var(--bg-2); border: 1px solid var(--edge-strong);

@@ -20,9 +20,9 @@ There are three levels, and every element sits on one of them.
 
 | Level | What | Treatment |
 |---|---|---|
-| **Hero** | On-time %, verdict, forecast range vs target, the most urgent call | Raised surface, display type, the only place with large numbers |
+| **Hero** | On-time %, likely finish vs target, the finish-window histogram, the engineer's call | Raised surface, display type, the only place with large numbers |
 | **Live** | Timing tower, circuit, team radio | Panels in the first row, above the fold from 1150px up |
-| **Analysis** | Forecast distribution, qualifying, strategy | Second row; quieter titles, denser content |
+| **Analysis** | Strategy call, qualifying | Second row; quieter titles, denser content |
 
 Rules:
 - One headline per screen. Nothing else uses display size.
@@ -31,18 +31,18 @@ Rules:
 
 ## 3. Type
 
-System fonts only: Forge's content security policy blocks web fonts, and we don't use trademarked typefaces.
+Two bundled, open-licensed fonts (SIL OFL, files and licences in `static/pit-wall/src/fonts`). They are self-hosted in the UI build, so Forge's content security policy needs no external font permission. No trademarked typefaces.
 
-- **Sans** (`--sans`, the system UI font) for everything that is words: names, labels, titles, body, buttons.
-- **Mono** (`--mono`) **only for numbers in tables and dates** where columns must line up. Never for words or titles.
-- Display numbers (the hero %) use the sans at heavy weight with `tabular-nums`; it looks sharper than a large monospace.
+- **Sans** (`--sans`, Space Grotesk) for everything that is words: names, labels, titles, body, buttons.
+- **Mono** (`--mono`, JetBrains Mono) for numbers, dates and small uppercase tags (state, source, radio callsigns). Never for sentences or titles.
+- Display numbers (the hero %, the qualifying %) use the mono at 700.
 - All numbers use `font-variant-numeric: tabular-nums`, so ticking values don't jitter.
 
 | Token | Size / weight | Use |
 |---|---|---|
-| `--fs-display` | 64px / 800, -0.04em | Hero on-time % (40px on phones) |
+| `--fs-display` | 84px / 700 mono, -0.06em | Hero on-time % (48px on phones) |
 | `--fs-xl` | 22px / 700 | Key figures inside panels (qualifying chance, days gained) |
-| `--fs-lg` | 16px / 650 | Hero verdict, dialog titles |
+| `--fs-lg` | 16px / 650 | Dialog titles (the hero verdict is 26px / 700) |
 | `--fs-md` | 13.5px / 500 | Body, epic names, radio messages |
 | `--fs-sm` | 12px / 500 | Secondary text, captions |
 | `--fs-xs` | 10.5px / 650, +0.06em, uppercase | Micro-labels only (column heads, "P85", "ON-TIME") |
@@ -108,15 +108,16 @@ Glow rules:
 
 ## 8. Components
 
-- **Hero strip:** the on-time % in display type, coloured by band (80% and 50%, the same bands as the radio and the stakeholder update), and a one-line verdict ("10% chance of making 19 Dec. Box box."). Next to it, a forecast timeline: P50 to P95 as a range, P85 marked, the target as a flag, and the slip drawn as a gap between target and P85. Then the most urgent radio call: highest priority first, preferring a call about a specific epic, because that's an actionable problem.
+- **Hero strip:** the on-time % in display type, coloured by band (80% and 50%, the same bands as the radio and the stakeholder update), with a state tag ("Box box · off track"). The headline gives the likely (P85) finish against the target in words ("Likely finish 21 Jan — 4 weeks after target"). Under it, the finish window: the forecast histogram as one bar per week from today, green when that week makes the target and red when it doesn't, the target-to-P85 slip boxed and labelled, and Today/Target/P50/P85/P95 on the axis (less important labels drop out when they'd collide). The axis stops four weeks past P95 so a long tail can't squash it. On the right, the engineer's call: the most urgent radio call, with "Simulate the cut" for a box call about an epic.
+- **Strategy call:** one card per epic with open work, sorted by the days it would gain if boxed alone (one extra simulation per epic, same seed as the race, so differences are real; whole weeks). Capacity is a −20% to +20% segmented control. Every change re-runs the simulation; the result row shows on-time chance, P85 finish and gap to target as before → after. "Simulate the cut" in the hero boxes that epic here.
+- **Qualifying:** the chance in display mono with the verdict tag, a commitment bar in three zones (green to the safe 85% count, amber to the likely 50% count, red beyond), each edge labelled with its number, and the summary as the engineer's note.
 - **Timing tower:** position, a status bar, the epic name in sans with its key, % done, pace with ▲ (at or above plan) or ▼ (below), and tyre and temp as mini gauges with their number. Non-green rows also carry a word ("Watch", "Box").
 - **Circuit:** a generic hand-drawn circuit with corners, a long main straight and a pit lane. It is not based on any real track. Cars sit on the racing line as glowing markers with a short trail, and each has a number-plate chip ("PIT-3") with a status-coloured edge. Tied cars use the staggered grid from `layoutTrack`. Chips are drawn in circuit units, so they would shrink with the panel; the circuit measures its rendered width and grows them so chip text never drops below 10.5px on screen. On the circuit, tie gaps scale with chip width, and a nudge pass slides labels outward on tight bends until nothing touches.
-- **Forecast chart:** drawn at its container's real pixel size, so it fills the panel and its labels stay legible at any width.
-- **Radio:** callsign-style priority, epic key, message. BOX calls get the alert edge and pulse.
+- **Radio:** callsign-style priority, epic key, message. BOX calls get the alert edge and pulse. The feed leaves out what the hero already says: the engineer's call and the whole-race forecast call.
 
 ## 9. Don'ts
 
 - No F1, FIA or team names, logos, liveries or fonts. Generic racing language only.
-- No web fonts or external assets (Forge CSP).
+- No externally hosted fonts or assets (Forge CSP). Fonts are bundled.
 - No ranking or singling out of people. All load signals are team-level.
 - No colour-only meaning, no motion without a reduced-motion path, no new focus traps.
