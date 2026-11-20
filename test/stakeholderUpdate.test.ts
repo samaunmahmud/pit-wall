@@ -49,6 +49,7 @@ function race(cars: CarTelemetry[], onTime: number | undefined, notices: RaceSta
       onTimeProbability: onTime,
     },
     qualifying: null,
+    cutGains: [],
     radio: [],
     notices,
     source: 'mock',

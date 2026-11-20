@@ -24,6 +24,9 @@ export function percentile(sorted: number[], p: number): number {
   return sorted[idx]!;
 }
 
+/** Default seed for every forecast, so the race view, strategy calls and cut gains agree. */
+export const FORECAST_SEED = 42;
+
 /**
  * Monte Carlo throughput forecast.
  *
@@ -38,7 +41,7 @@ export function monteCarloForecast(input: ForecastInput): ForecastResult {
   const growth = Math.max(0, input.weeklyScopeGrowth ?? 0);
   const capacity = Math.max(0, input.capacityFactor ?? 1);
   const samples = input.weeklyThroughput.filter((n) => Number.isFinite(n) && n >= 0);
-  const rng = createRng(input.seed ?? 42);
+  const rng = createRng(input.seed ?? FORECAST_SEED);
 
   const histogram: Record<number, number> = {};
   const outcomes: number[] = [];

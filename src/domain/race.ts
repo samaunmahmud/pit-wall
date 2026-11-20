@@ -2,6 +2,7 @@ import { monteCarloForecast, toDatedForecast } from './forecast';
 import { buildQualifying, pickCommitment, type ActiveSprint } from './qualifying';
 import { generateRadioCalls, qualifyingRadioCall } from './radio';
 import { assessRace, hasReliableForecast } from './readiness';
+import { epicCutGains } from './strategy';
 import { computeCarTelemetry } from './telemetry';
 import type { Epic, RaceConfig, RaceState, WorkItem } from './types';
 
@@ -51,6 +52,9 @@ export function assembleRaceState(input: RaceInputs): RaceState {
     radio: qualifyingCall ? [...radio, qualifyingCall] : radio,
     notices,
     qualifying,
+    cutGains: reliable
+      ? epicCutGains({ items, weeklyThroughput: throughput, weeklyScopeGrowth, startDate: now.toISOString() }, cars.map((c) => c.epicKey))
+      : [],
     source,
   };
 }

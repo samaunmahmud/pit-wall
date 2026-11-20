@@ -122,6 +122,8 @@ export interface RaceState {
   notices: RaceNotice[];
   /** Short-term commitment check (domain/qualifying); null when nothing is committed. */
   qualifying: QualifyingView | null;
+  /** Days gained per epic if boxed alone; empty without a reliable forecast. */
+  cutGains: CutGain[];
   source: 'live' | 'mock';
 }
 
@@ -145,6 +147,13 @@ export interface RaceConfig {
 export interface StrategyScenario {
   cutEpics?: string[];
   capacityChangePct?: number;
+}
+
+/** What boxing (cutting) one epic would buy: P85 days earlier, from domain/strategy epicCutGains. */
+export interface CutGain {
+  epicKey: string;
+  openItems: number;
+  daysGainedP85: number;
 }
 
 export interface StrategyResult {
