@@ -1,5 +1,22 @@
 /* Pit Wall: a live race broadcast for software delivery.
    Rules and rationale: docs/DESIGN.md. Use these tokens; don't hard-code colours. */
+/* Bundled fonts (SIL OFL, licences in src/fonts): Space Grotesk for text, JetBrains Mono
+   for numbers. Self-hosted so the Forge iframe needs no external font permission. */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('./fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('./fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
+
 :root {
   /* Surfaces, darkest first: base, panel low/high, raised, selected. */
   --bg-0: #05070a;
@@ -27,8 +44,8 @@
   --alert: #ff4d4f;
   --alert-soft: rgba(255, 77, 79, 0.18);
 
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --sans: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --fs-display: 64px;
   --fs-xl: 22px;
