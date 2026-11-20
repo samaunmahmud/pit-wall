@@ -274,7 +274,7 @@ b, strong { font-weight: 700; }
 .panel-title { margin: 0; font: 700 14px/1.2 var(--sans); letter-spacing: -0.005em; color: var(--text); white-space: nowrap; }
 .panel:not(.panel-live) .panel-title { font-size: 13px; color: var(--text-2); }
 .panel-meta { color: var(--text-3); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.panel-head > .ghost-btn, .panel-head > .source-tag, .panel-title-row > .ghost-btn { margin-left: auto; align-self: center; }
+.panel-head > .ghost-btn, .panel-title-row > .ghost-btn { margin-left: auto; align-self: center; }
 
 /* Panels rise in on load, staggered. */
 .hero, .grid > .panel { animation: rise 420ms var(--ease-out) both; }
@@ -478,37 +478,33 @@ b, strong { font-weight: 700; }
 .strategy-result .strategy-actions { margin-left: auto; align-items: center; }
 
 /* ---------- Qualifying ---------- */
-.source-tag {
-  font: 700 10.5px var(--sans); color: var(--accent); white-space: nowrap;
-  border: 1px solid rgba(47, 212, 255, 0.35); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px;
-}
-.qualifying-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
-.qualifying-verdict { font: 800 17px var(--sans); letter-spacing: -0.01em; }
-.qualifying-odds { display: flex; flex-direction: column; align-items: flex-end; }
-.qualifying-odds .mono { font: 800 var(--fs-xl)/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.qualifying-odds-label { font-size: 11px; color: var(--text-3); margin-top: 2px; }
-.commit-bar { position: relative; height: 8px; background: rgba(255, 255, 255, 0.07); border-radius: 4px; margin: 0 0 22px; }
-.commit-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 4px; }
-.commit-fill-safe { background: var(--accent); opacity: 0.75; }
-.commit-fill-ok { background: var(--ok); }
-.commit-fill-warn { background: var(--warn); }
-.commit-fill-alert { background: var(--alert); box-shadow: 0 0 10px var(--alert-soft); }
-.commit-tick { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--text); }
-.commit-tick::after {
-  content: attr(data-label); position: absolute; left: 50%; transform: translateX(-50%);
-  bottom: calc(100% + 1px); font: 650 10px var(--sans); color: var(--text-2); white-space: nowrap;
-}
-.commit-tick-likely { background: var(--text-3); }
-.commit-tick-likely::after { bottom: auto; top: calc(100% + 1px); }
-.qualifying-head + .commit-bar { margin-top: 10px; }
-.commit-tick.tick-start::after { left: 0; transform: none; }
-.commit-tick.tick-end::after { left: auto; right: 0; transform: none; }
-.qualifying-stats { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.qualifying { display: flex; flex-direction: column; }
+.qualifying-source { margin-left: auto; }
+.qualifying-head { display: flex; align-items: center; gap: 14px; margin: 6px 0 18px; }
+.qualifying-pct { font: 700 52px/1 var(--mono); letter-spacing: -0.05em; }
+.qualifying-pct-unit { font-size: 0.45em; margin-left: 2px; letter-spacing: 0; }
+.qualifying-verdict { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.qualifying-odds-label { font-size: var(--fs-sm); color: var(--text-2); }
+.commit { margin-bottom: 18px; }
+.commit-scale { position: relative; height: 15px; font-size: var(--fs-xs); color: var(--text-2); margin-bottom: 6px; }
+.commit-scale-mark { position: absolute; top: 0; transform: translateX(-100%); white-space: nowrap; color: var(--text); }
+.commit-bar { position: relative; height: 10px; background: var(--bg-4); border-radius: 3px; }
+.commit-zone { position: absolute; top: 0; bottom: 0; }
+.commit-zone:first-child { border-radius: 3px 0 0 3px; }
+.zone-ok { background: var(--ok); }
+.zone-warn { background: var(--warn); }
+.zone-alert { background: var(--alert); box-shadow: 0 0 10px var(--alert-soft); }
+.commit-end { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--text); }
+.commit-labels { position: relative; height: 16px; margin-top: 6px; font-size: var(--fs-xs); }
+.commit-labels span { position: absolute; top: 0; transform: translateX(-100%); white-space: nowrap; padding-right: 2px; }
+.qualifying-stats { margin: 0 0 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .qualifying-stats div { border-left: 2px solid var(--edge-strong); padding-left: 8px; }
 .qualifying-stats dt { font: 650 var(--fs-xs) var(--sans); color: var(--text-3); }
 .qualifying-stats dd { margin: 0; font: 700 16px var(--mono); }
-.qualifying-meta { margin: 10px 0 0; font-size: 11px; color: var(--text-2); }
-.qualifying-summary { margin: 8px 0 0; color: var(--text-2); font-size: var(--fs-sm); }
+.qualifying-note { margin-top: auto; padding: 12px 14px; border-radius: 6px; background: var(--bg-3); }
+.qualifying-summary { margin: 0; color: var(--text); font-size: var(--fs-md); line-height: 1.45; }
+.qualifying-meta { margin: 6px 0 0; font-size: 11px; color: var(--text-3); }
+.forecast-empty-title { font: 700 14px var(--sans); color: var(--warn); }
 .qualifying-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; color: var(--text-2); }
 
 /* ---------- Dialogs ---------- */
