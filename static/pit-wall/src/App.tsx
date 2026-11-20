@@ -3,18 +3,17 @@ import { tyreTrendRadioCalls } from '@domain/radio';
 import { mostUrgentCall } from '@domain/raceStatus';
 import { hasReliableForecast } from '@domain/readiness';
 import { buildTrends } from '@domain/trends';
-import type { RaceState, StrategyResult, TelemetrySnapshot } from '@domain/types';
+import type { RaceState, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
 import { DebriefPanel } from './components/DebriefPanel';
 import { FailureScreen } from './components/FailureScreen';
 import { HeroStrip } from './components/HeroStrip';
 import { LoadingWall } from './components/LoadingWall';
-import { ForecastPanel } from './components/ForecastPanel';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
 import { QualifyingPanel } from './components/QualifyingPanel';
 import { RadioFeed } from './components/RadioFeed';
 import { SettingsPanel } from './components/SettingsPanel';
-import { StrategyPanel } from './components/StrategyPanel';
+import { StrategyPanel, type CutRequest } from './components/StrategyPanel';
 import { TelemetryTrace, TimingTower } from './components/TimingTower';
 import { TopBar } from './components/TopBar';
 import { Track } from './components/Track';
@@ -24,7 +23,7 @@ export default function App() {
   const [error, setError] = useState<PitWallError | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
-  const [strategy, setStrategy] = useState<StrategyResult | null>(null);
+  const [cutRequest, setCutRequest] = useState<CutRequest | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [debriefOpen, setDebriefOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<TelemetrySnapshot[] | null>(null);
@@ -80,8 +79,8 @@ export default function App() {
   const closeSetup = useCallback(() => setSetupOpen(false), []);
   const closeDebrief = useCallback(() => setDebriefOpen(false), []);
   const onSetupSaved = useCallback(() => {
-    // New dates change every forecast, so any open what-if result is stale.
-    setStrategy(null);
+    // New dates change every forecast; the strategy panel remounts with the new race.
+    setCutRequest(null);
     setSetupOpen(false);
     load();
   }, [load]);
@@ -107,6 +106,7 @@ export default function App() {
             cars={race.cars}
             now={race.generatedAt}
             onSelectEpic={setSelected}
+            onSimulateCut={(epicKey) => setCutRequest((r) => ({ epicKey, id: (r?.id ?? 0) + 1 }))}
           />
           <NoticeStrip notices={race.notices} />
           <main className="grid">
@@ -115,13 +115,15 @@ export default function App() {
               {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} />}
             </Track>
             <RadioFeed calls={radio} />
-            <ForecastPanel
-              forecast={strategy?.scenario ?? race.forecast}
-              compare={strategy ? strategy.baseline : undefined}
-              reliable={reliable}
+            <StrategyPanel
+              key={race.generatedAt}
+              cars={race.cars}
+              gains={race.cutGains}
+              forecast={race.forecast}
+              enabled={reliable}
+              request={cutRequest}
             />
             <QualifyingPanel qualifying={race.qualifying} onOpenSetup={() => setSetupOpen(true)} />
-            <StrategyPanel key={race.generatedAt} cars={race.cars} enabled={reliable} onResult={setStrategy} />
           </main>
         </>
       )}

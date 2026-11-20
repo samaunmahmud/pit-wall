@@ -1,83 +1,203 @@
-import { useState } from 'react';
-import type { CarTelemetry, StrategyResult } from '@domain/types';
+import { useEffect, useRef, useState } from 'react';
 import { FAILURE_COPY } from '@domain/failure';
+import { daysBetween, shortDate } from '@domain/raceStatus';
+import type { CarTelemetry, CutGain, DatedForecast, StrategyResult } from '@domain/types';
 import { asPitWallError, fetchStrategy } from '../api';
 
-export function StrategyPanel({ cars, enabled, onResult }: {
+const CAPACITY_STEPS = [-20, -10, 0, 10, 20] as const;
+const STATE_TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
+
+/** Asks the panel to box one epic and simulate, e.g. from the engineer's call. */
+export interface CutRequest {
+  epicKey: string;
+  /** Changes on every request, so asking for the same epic twice still runs. */
+  id: number;
+}
+
+/**
+ * What-if strategy calls: box (cut) epics and change capacity, and see the forecast
+ * move. Each epic shows the days it would gain if boxed alone (computed with the
+ * race), and every change re-runs the simulation, so there's no run button.
+ */
+export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
   cars: CarTelemetry[];
+  gains: CutGain[];
+  /** The current race forecast: the "before" side until a simulation returns. */
+  forecast: DatedForecast;
   /** What-ifs need a forecast to compare against. */
   enabled: boolean;
-  onResult: (r: StrategyResult | null) => void;
+  request?: CutRequest | null;
 }) {
   const [cut, setCut] = useState<string[]>([]);
   const [capacity, setCapacity] = useState(0);
   const [result, setResult] = useState<StrategyResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const runId = useRef(0);
+
+  const changed = cut.length > 0 || capacity !== 0;
+
+  // Re-run on every change; only the latest run's answer is kept.
+  useEffect(() => {
+    if (!enabled || !changed) {
+      runId.current++; // drop any run still in flight
+      setBusy(false);
+      setResult(null);
+      setError(null);
+      return;
+    }
+    const id = ++runId.current;
+    const timer = setTimeout(() => {
+      setBusy(true);
+      fetchStrategy({ cutEpics: cut, capacityChangePct: capacity })
+        .then((r) => {
+          if (id !== runId.current) return;
+          setResult(r);
+          setError(null);
+        })
+        .catch((e) => {
+          if (id !== runId.current) return;
+          const err = asPitWallError(e);
+          setError(err.code === 'invalid_input' ? err.message : FAILURE_COPY[err.code].hint);
+        })
+        .finally(() => id === runId.current && setBusy(false));
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [cut, capacity, enabled, changed]);
+
+  useEffect(() => {
+    if (!request || !enabled) return;
+    setCut([request.epicKey]);
+    setCapacity(0);
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    panel.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'nearest' });
+    panel.current?.querySelector<HTMLInputElement>(`input[value="${request.epicKey}"]`)?.focus({ preventScroll: true });
+  }, [request, enabled]);
 
   const toggle = (k: string) => setCut((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
-
-  async function run() {
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await fetchStrategy({ cutEpics: cut, capacityChangePct: capacity });
-      setResult(r);
-      onResult(r);
-    } catch (e) {
-      const err = asPitWallError(e);
-      setError(err.code === 'invalid_input' ? err.message : FAILURE_COPY[err.code].hint);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   function reset() {
     setCut([]);
     setCapacity(0);
-    setResult(null);
-    setError(null);
-    onResult(null);
   }
 
+  const byKey = new Map(cars.map((c) => [c.epicKey, c]));
+  const options = gains.filter((g) => byKey.has(g.epicKey));
+  const before = result?.baseline ?? forecast;
+  const after = result?.scenario;
+
   return (
-    <section className="panel strategy">
+    <section className="panel strategy" ref={panel} aria-labelledby="strategy-title">
       <div className="panel-head">
-        <h2 className="panel-title">Strategy call</h2>
-        <span className="panel-meta">What if…</span>
+        <h2 id="strategy-title" className="panel-title">Strategy call</h2>
+        <span className="panel-meta">What if we box an epic or change capacity?</span>
+        {enabled && <span className="tag tag-accent strategy-live">{busy ? 'Simulating' : 'Live simulation'}</span>}
       </div>
-      <div className="strategy-body">
-        <fieldset className="strategy-cuts">
-          <legend>Box (cut) epics</legend>
-          {cars.map((c) => (
-            <label key={c.epicKey} className={`chip ${cut.includes(c.epicKey) ? 'chip-on' : ''}`}>
-              <input type="checkbox" checked={cut.includes(c.epicKey)} onChange={() => toggle(c.epicKey)} />
-              {c.epicKey}
-            </label>
-          ))}
-        </fieldset>
-        <label className="strategy-capacity">
-          <span>Capacity <b className="mono">{capacity > 0 ? '+' : ''}{capacity}%</b></span>
-          <input type="range" min={-30} max={50} step={5} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
-        </label>
-        <div className="strategy-actions">
-          <button className="primary-btn" onClick={run} disabled={busy || !enabled}>{busy ? 'Simulating…' : 'Run simulation'}</button>
-          <button type="button" className="ghost-btn" onClick={reset}>Reset</button>
-        </div>
-        {!enabled && <p className="form-hint">Strategy calls unlock once there's completed work to forecast from.</p>}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {result && (
-          <div className="strategy-result">
-            <span className="mono">P85 {result.baseline.p85Date} → {result.scenario.p85Date}</span>
-            <strong className={result.daysSavedP85 > 0 ? 'tone-ok' : result.daysSavedP85 < 0 ? 'tone-alert' : ''}>
-              {result.daysSavedP85 > 0 ? `${result.daysSavedP85} days gained` : result.daysSavedP85 < 0 ? `${-result.daysSavedP85} days lost` : 'no change'}
-            </strong>
-            <span className="mono">
-              On-time {Math.round((result.baseline.onTimeProbability ?? 0) * 100)}% → {Math.round((result.scenario.onTimeProbability ?? 0) * 100)}%
-            </span>
+
+      {!enabled ? (
+        <p className="form-hint">Strategy calls unlock once there's completed work to forecast from.</p>
+      ) : (
+        <>
+          <fieldset className="cut-cards">
+            <legend className="sr-only">Box (cut) epics</legend>
+            {options.map((g) => {
+              const car = byKey.get(g.epicKey)!;
+              const on = cut.includes(g.epicKey);
+              return (
+                <label key={g.epicKey} className={`cut-card${on ? ' is-on' : ''}`}>
+                  <input type="checkbox" value={g.epicKey} checked={on} onChange={() => toggle(g.epicKey)} />
+                  <span className="cut-card-head">
+                    <span className={`cut-dot tone-${STATE_TONE[car.state]}`} aria-hidden="true">●</span>
+                    <span className="mono">{g.epicKey}</span>
+                    <span className="cut-box" aria-hidden="true" />
+                  </span>
+                  <span className="cut-name">{car.name}</span>
+                  <span className="cut-gain mono">
+                    {g.daysGainedP85 > 0 ? `+${g.daysGainedP85} days earlier` : 'no change to P85'}
+                  </span>
+                  <span className="sr-only">, {g.openItems} open items</span>
+                </label>
+              );
+            })}
+            {options.length === 0 && <p className="form-hint">Every epic is finished: nothing left to box.</p>}
+          </fieldset>
+
+          <div className="capacity-row">
+            <span className="micro" id="capacity-label">Team capacity</span>
+            <div className="segmented" role="radiogroup" aria-labelledby="capacity-label">
+              {CAPACITY_STEPS.map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  role="radio"
+                  aria-checked={capacity === step}
+                  className={`seg mono${capacity === step ? ' is-on' : ''}`}
+                  onClick={() => setCapacity(step)}
+                >
+                  {step === 0 ? 'Now' : `${step > 0 ? '+' : ''}${step}%`}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
-      </div>
+
+          <div className={`strategy-result${after ? ' has-after' : ''}`} aria-live="polite">
+            <Compare
+              label="On-time chance"
+              before={pct(before.onTimeProbability)}
+              after={after && pct(after.onTimeProbability)}
+              tone={after && tone((after.onTimeProbability ?? 0) - (before.onTimeProbability ?? 0))}
+            />
+            <Compare
+              label="P85 finish"
+              before={dm(before.p85Date)}
+              after={after && dm(after.p85Date)}
+              tone={after && tone(daysBetween(after.p85Date, before.p85Date))}
+            />
+            {before.targetDate && (
+              <Compare
+                label="Gap to target"
+                before={gap(before)}
+                after={after && gap(after)}
+                tone={after && (daysBetween(after.targetDate!, after.p85Date) > 0 ? 'warn' : 'ok')}
+              />
+            )}
+            <div className="strategy-actions">
+              {!changed && <span className="form-hint">Box an epic or change capacity to see the effect.</span>}
+              {changed && <button type="button" className="ghost-btn" onClick={reset}>Reset</button>}
+            </div>
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+        </>
+      )}
     </section>
   );
+}
+
+function Compare({ label, before, after, tone }: { label: string; before: string; after?: string; tone?: string }) {
+  return (
+    <div className="compare">
+      <span className="micro">{label}</span>
+      <span className="compare-values mono">
+        {after === undefined ? (
+          <b>{before}</b>
+        ) : (
+          <>
+            <span className="compare-before">{before}</span>
+            <span aria-hidden="true" className="compare-arrow">→</span>
+            <span className="sr-only">to</span>
+            <b className={tone ? `tone-${tone}` : ''}>{after}</b>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Day and month: the year is in the hero headline. */
+const dm = (iso: string) => shortDate(iso, iso);
+const pct = (p?: number) => (p === undefined ? '—' : `${Math.round(p * 100)}%`);
+const tone = (better: number) => (better > 0 ? 'ok' : better < 0 ? 'alert' : undefined);
+function gap(f: DatedForecast): string {
+  const d = daysBetween(f.targetDate!, f.p85Date);
+  return d > 0 ? `+${d}d` : d < 0 ? `${d}d` : 'on target';
 }
