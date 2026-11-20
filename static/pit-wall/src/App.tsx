@@ -104,6 +104,7 @@ export default function App() {
             forecast={race.forecast}
             reliable={reliable}
             radio={radio}
+            cars={race.cars}
             now={race.generatedAt}
             onSelectEpic={setSelected}
           />

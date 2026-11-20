@@ -1,62 +1,75 @@
-import { forecastTimeline, mostUrgentCall, raceHeadline, shortDate, type TimelineMark } from '@domain/raceStatus';
+import { finishWindow, mostUrgentCall, raceHeadline, shortDate, type FinishWindow } from '@domain/raceStatus';
 import type { DeliveryStatus } from '@domain/stakeholderUpdate';
-import type { DatedForecast, RadioCall } from '@domain/types';
+import type { CarTelemetry, DatedForecast, RadioCall } from '@domain/types';
 import { TickNumber } from '../motion';
 import { useSize } from '../useSize';
 
 const STATUS: Record<DeliveryStatus, { word: string; tone: string }> = {
   on_track: { word: 'On track', tone: 'ok' },
-  at_risk: { word: 'At risk', tone: 'warn' },
-  off_track: { word: 'Off track', tone: 'alert' },
+  at_risk: { word: 'Watch · at risk', tone: 'warn' },
+  off_track: { word: 'Box box · off track', tone: 'alert' },
   no_forecast: { word: 'No forecast', tone: 'faint' },
 };
 
-const PRIORITY_WORD = { box: 'BOX BOX', warning: 'WATCH', info: 'INFO' } as const;
+const CALL_TAG = { box: 'Box', warning: 'Watch', info: 'Radio' } as const;
 
 /**
- * The three-second answer: will we make it (the odds), how far off are we (the
- * timeline), and what's the biggest problem (the most urgent call).
+ * The three-second answer: will we make it (the odds), when will we finish (the
+ * finish window), and what should we do about it (the engineer's call).
  */
-export function HeroStrip({ forecast, reliable, radio, now, onSelectEpic }: {
+export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, onSimulateCut }: {
   forecast: DatedForecast;
   reliable: boolean;
   radio: RadioCall[];
+  cars: CarTelemetry[];
   now: string;
   onSelectEpic: (key: string) => void;
+  /** Runs the strategy call with this epic boxed. */
+  onSimulateCut?: (key: string) => void;
 }) {
-  const head = raceHeadline(forecast, reliable, now);
+  const boxCount = cars.filter((c) => c.state === 'red').length;
+  const head = raceHeadline(forecast, reliable, now, boxCount);
   const s = STATUS[head.status];
   const call = mostUrgentCall(radio);
+  const target = forecast.targetDate;
 
   return (
     <section className={`hero hero-${s.tone}`} aria-labelledby="hero-verdict">
       <div className="hero-odds">
-        <span className="micro">On-time chance</span>
+        <span className="micro">{target ? `Chance of making ${shortDate(target, now)}` : 'On-time chance'}</span>
         <span className={`hero-pct tone-${s.tone}`}>
           {head.pct === null ? '—' : <><TickNumber value={head.pct} duration={900} /><span className="hero-pct-unit">%</span></>}
         </span>
-        <span className={`status-pill pill-${s.tone}`}>{s.word}</span>
+        <span className={`tag tag-${s.tone}`}>{s.word}</span>
       </div>
 
       <div className="hero-main">
-        <p id="hero-verdict" className="hero-verdict">{head.verdict}</p>
+        <h1 id="hero-verdict" className="hero-verdict">{head.verdict}</h1>
         <p className="hero-detail">{head.detail}</p>
-        {reliable && <ForecastTimeline forecast={forecast} now={now} slipDays={head.slipDays} />}
+        {reliable && <FinishWindowChart forecast={forecast} now={now} slipDays={head.slipDays} />}
       </div>
 
-      <aside className={`hero-call prio-${call?.priority ?? 'info'}`} aria-label="Most urgent radio call">
-        <span className="micro">Most urgent</span>
+      <aside className={`hero-call prio-${call?.priority ?? 'info'}`} aria-label="Engineer's call">
+        <span className="hero-call-head">
+          <span className="micro">Engineer's call</span>
+          {call && (
+            <span className={`tag tag-${call.priority === 'box' ? 'alert' : call.priority === 'warning' ? 'warn' : 'accent'}`}>
+              {CALL_TAG[call.priority]}{call.epicKey ? ` ${call.epicKey}` : ''}
+            </span>
+          )}
+        </span>
         {call ? (
           <>
-            <span className="hero-call-head">
-              <span className="radio-prio">{PRIORITY_WORD[call.priority]}</span>
-              {call.epicKey && <span className="radio-epic">{call.epicKey}</span>}
-            </span>
             <p className="hero-call-msg">{call.message}</p>
             {call.epicKey && (
-              <button type="button" className="link-btn" onClick={() => onSelectEpic(call.epicKey!)}>
-                Show {call.epicKey} telemetry →
-              </button>
+              <div className="hero-call-actions">
+                {call.priority === 'box' && reliable && onSimulateCut && (
+                  <button type="button" className="primary-btn" onClick={() => onSimulateCut(call.epicKey!)}>Simulate the cut</button>
+                )}
+                <button type="button" className="ghost-btn" onClick={() => onSelectEpic(call.epicKey!)}>
+                  {call.epicKey} telemetry
+                </button>
+              </div>
             )}
           </>
         ) : (
@@ -67,55 +80,93 @@ export function HeroStrip({ forecast, reliable, radio, now, onSelectEpic }: {
   );
 }
 
-const pctAt = (m?: TimelineMark) => `${((m?.at ?? 0) * 100).toFixed(2)}%`;
+const BAR_AREA = 78;
+const LABEL_W = 64;
 
-/** Today → P50…P95 as a range, P85 marked, the target as a flag, and the slip as a gap. */
-function ForecastTimeline({ forecast, now, slipDays }: { forecast: DatedForecast; now: string; slipDays: number | null }) {
-  const [rail, { width }] = useSize<HTMLDivElement>();
-  const marks = Object.fromEntries(forecastTimeline(forecast, now).map((m) => [m.key, m])) as Partial<Record<TimelineMark['key'], TimelineMark>>;
-  const { p50, p85, p95, target } = marks;
+type MarkKey = 'today' | 'target' | 'p50' | 'p85' | 'p95';
+interface Mark { key: MarkKey; week: number; name: string; date: string; tone?: string }
+
+/**
+ * The forecast histogram, folded into the hero: one bar per week from today, green
+ * when that week makes the target and red when it doesn't. The gap from the target
+ * to the P85 finish is boxed and labelled, and the percentiles sit under the axis.
+ */
+function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecast; now: string; slipDays: number | null }) {
+  const [box, { width }] = useSize<HTMLDivElement>();
+  const win: FinishWindow = finishWindow(forecast, now);
   const late = slipDays !== null && slipDays > 0;
+  const colW = width > 0 ? width / win.span : 0;
+  const x = (week: number) => (week + 0.5) * colW;
+  const barW = Math.max(3, Math.min(14, colW * 0.62));
+
+  // Day and month only: the axis spans weeks, and the full dates are in the headline and label.
+  const dm = (iso: string) => shortDate(iso, iso);
+  const marks: Mark[] = [
+    { key: 'today', week: -0.5, name: 'Today', date: dm(now) },
+    { key: 'p50', week: win.marks.p50, name: 'P50', date: dm(forecast.p50Date) },
+    { key: 'p85', week: win.marks.p85, name: 'P85', date: dm(forecast.p85Date), tone: late ? 'alert' : undefined },
+    { key: 'p95', week: win.marks.p95, name: 'P95', date: dm(forecast.p95Date) },
+  ];
+  if (win.marks.target !== undefined && forecast.targetDate) {
+    marks.push({ key: 'target', week: win.marks.target - 0.5, name: 'Target', date: dm(forecast.targetDate), tone: 'warn' });
+  }
+  // Labels need about LABEL_W px; when two would collide, the more important one stays.
+  const ORDER: MarkKey[] = ['today', 'target', 'p85', 'p50', 'p95'];
+  const shown: Mark[] = [];
+  for (const k of ORDER) {
+    const m = marks.find((mm) => mm.key === k);
+    if (m && shown.every((o) => Math.abs(x(o.week) - x(m.week)) >= LABEL_W)) shown.push(m);
+  }
+  const targetX = win.marks.target !== undefined ? x(win.marks.target - 0.5) : null;
+  const p85X = x(win.marks.p85) + barW / 2 + 3;
+
   const label = [
-    `Forecast finish: P50 ${forecast.p50Date}, P85 ${forecast.p85Date}, P95 ${forecast.p95Date}.`,
-    target ? `Target ${target.date}.` : '',
+    `Finish forecast from ${forecast.trials.toLocaleString('en-GB')} simulated races:`,
+    `P50 ${forecast.p50Date}, P85 ${forecast.p85Date}, P95 ${forecast.p95Date}.`,
+    forecast.targetDate ? `Target ${forecast.targetDate}.` : '',
     slipDays !== null ? (late ? `P85 is ${slipDays} days after target.` : `P85 is ${-slipDays} days before target.`) : '',
   ].join(' ');
-  // Labels near the right end anchor leftwards so they stay inside the strip.
-  // P85 is the label that matters; P50 and P95 step aside when they'd collide with it.
-  // A label needs about 80px; before the first measure, assume there's room.
-  // End-anchored labels sit wholly to one side of their mark, so they need more room.
-  const minGap = (m: TimelineMark) => (width > 0 ? ((m.at > 0.82 ? 125 : 85) / width) : 0.2);
-  const roomBeside = (m: TimelineMark) => !p85 || Math.abs(m.at - p85.at) >= minGap(m);
-  // Day and month only: the axis is weeks long, and the full dates are in the label above.
-  const day = (m: TimelineMark) => shortDate(m.date, m.date);
-  const anchor = (m?: TimelineMark) => ((m?.at ?? 0) > 0.82 ? ' tl-end' : (m?.at ?? 0) < 0.06 ? ' tl-start' : '');
-  // The target label sits to the left of its flag, leaving the right side for the slip
-  // label; only near the left edge does it flip over.
-  const targetAnchor = (m: TimelineMark) => (m.at < 0.2 ? ' tl-start' : ' tl-end');
 
   return (
-    <div className="timeline" role="img" aria-label={label} ref={rail}>
-      <div className="tl-rail">
-        <span className="tl-today" style={{ left: '0%' }} />
-        {p50 && p95 && <span className="tl-range" style={{ left: pctAt(p50), width: `calc(${pctAt(p95)} - ${pctAt(p50)})` }} />}
-        {late && target && p85 && (
-          <span className="tl-slip" style={{ left: pctAt(target), width: `calc(${pctAt(p85)} - ${pctAt(target)})` }}>
-            <span className="tl-slip-label">+{slipDays}d</span>
-          </span>
-        )}
-        {p85 && <span className={`tl-p85${late ? ' is-late' : ''}`} style={{ left: pctAt(p85) }} />}
-        {target && (
-          <span className={`tl-target${targetAnchor(target)}`} style={{ left: pctAt(target) }}>
-            <span className="tl-flag-label">Target {shortDate(target.date, now)}</span>
-          </span>
-        )}
-      </div>
-      <div className="tl-labels" aria-hidden="true">
-        <span className="tl-label tl-start" style={{ left: '0%' }}><b>Today</b></span>
-        {p50 && roomBeside(p50) && <span className={`tl-label${anchor(p50)}`} style={{ left: pctAt(p50) }}><b>P50</b> {day(p50)}</span>}
-        {p85 && <span className={`tl-label tl-label-strong${anchor(p85)}`} style={{ left: pctAt(p85) }}><b>P85</b> {day(p85)}</span>}
-        {p95 && roomBeside(p95) && <span className={`tl-label${anchor(p95)}`} style={{ left: pctAt(p95) }}><b>P95</b> {day(p95)}</span>}
-      </div>
+    <div className="fw" ref={box} role="img" aria-label={label}>
+      {width > 0 && (
+        <svg width={width} height={BAR_AREA + 40} className="fw-svg" aria-hidden="true">
+          {late && targetX !== null && p85X > targetX && (
+            <g className="fw-slip">
+              <rect x={targetX} y={14} width={p85X - targetX} height={BAR_AREA - 14} rx={2} />
+              <text x={(targetX + p85X) / 2} y={9} textAnchor="middle">+{slipDays} days</text>
+            </g>
+          )}
+          {win.bars.map((b) =>
+            b.tail ? (
+              <rect key={b.week} x={x(b.week) - barW / 2} y={BAR_AREA - 2} width={barW} height={2} className={b.late ? 'fw-late' : 'fw-ok'} />
+            ) : (
+              <rect
+                key={b.week}
+                x={x(b.week) - barW / 2}
+                y={BAR_AREA - Math.max(3, b.height * (BAR_AREA - 22))}
+                width={barW}
+                height={Math.max(3, b.height * (BAR_AREA - 22))}
+                rx={1.5}
+                className={b.late ? 'fw-late' : 'fw-ok'}
+                style={{ animationDelay: `${b.week * 25}ms` }}
+              />
+            ),
+          )}
+          <line x1={0} x2={width} y1={BAR_AREA + 0.5} y2={BAR_AREA + 0.5} className="fw-axis" />
+          {shown.map((m) => {
+            const mx = Math.max(0.5, x(m.week));
+            const anchor = mx > width - LABEL_W / 2 ? 'end' : mx < LABEL_W / 2 ? 'start' : 'middle';
+            return (
+              <g key={m.key} className={`fw-mark${m.tone ? ` fw-${m.tone}` : ''}`}>
+                <line x1={mx} x2={mx} y1={BAR_AREA - (m.key === 'target' ? BAR_AREA - 14 : 0)} y2={BAR_AREA + 5} />
+                <text x={mx} y={BAR_AREA + 19} textAnchor={anchor} className="fw-name">{m.name}</text>
+                <text x={mx} y={BAR_AREA + 33} textAnchor={anchor} className="fw-date">{m.date}</text>
+              </g>
+            );
+          })}
+        </svg>
+      )}
     </div>
   );
 }

@@ -56,16 +56,26 @@ export interface RaceHeadline {
   detail: string;
 }
 
-const VERDICT_TAIL: Record<Exclude<DeliveryStatus, 'no_forecast'>, string> = {
-  on_track: 'Keep it clean.',
-  at_risk: 'Manage the gap.',
-  off_track: 'Box box.',
-};
-
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
-/** Uses the same 80% / 50% bands as the radio and the stakeholder update. */
-export function raceHeadline(forecast: DatedForecast, reliable: boolean, now: string): RaceHeadline {
+/** "28 days" reads as noise at a glance; past two weeks, round to weeks. */
+export function gapWords(days: number): string {
+  const d = Math.abs(days);
+  return d >= 14 ? plural(Math.round(d / 7), 'week') : plural(d, 'day');
+}
+
+function draggingSentence(boxCount: number): string {
+  if (boxCount <= 0) return '';
+  const n = NUMBER_WORDS[boxCount] ?? String(boxCount);
+  return boxCount === 1 ? ' One epic is dragging the date.' : ` ${n} epics are dragging the date.`;
+}
+
+/**
+ * Uses the same 80% / 50% bands as the radio and the stakeholder update.
+ * `boxCount` is how many epics are on red (box) telemetry; it only adds words.
+ */
+export function raceHeadline(forecast: DatedForecast, reliable: boolean, now: string, boxCount = 0): RaceHeadline {
   const target = forecast.targetDate;
   if (!reliable) {
     return {
@@ -76,54 +86,83 @@ export function raceHeadline(forecast: DatedForecast, reliable: boolean, now: st
       detail: 'The forecast appears once work starts closing.',
     };
   }
+  const p85 = shortDate(forecast.p85Date, now);
+  const races = `85% of ${forecast.trials.toLocaleString('en-GB')} simulated races finish by ${p85}.`;
   if (!target || forecast.onTimeProbability === undefined) {
     return {
       status: 'no_forecast',
       pct: null,
-      verdict: `Likely finish ${shortDate(forecast.p85Date, now)}.`,
+      verdict: `Likely finish ${p85}`,
       slipDays: null,
-      detail: 'Set a target date in race setup to see the odds of making it.',
+      detail: `${races} Set a target date in race setup to see the odds of making it.`,
     };
   }
   const status = deliveryStatus(forecast.onTimeProbability, true) as Exclude<DeliveryStatus, 'no_forecast'>;
   const pct = Math.round(forecast.onTimeProbability * 100);
   const slipDays = daysBetween(target, forecast.p85Date);
-  const p85 = `P85 finish ${shortDate(forecast.p85Date, now)}`;
-  const detail =
-    slipDays > 0 ? `${p85}, ${plural(slipDays, 'day')} after target.`
-    : slipDays < 0 ? `${p85}, ${plural(-slipDays, 'day')} to spare.`
-    : `${p85}, right on target.`;
+  const verdict =
+    slipDays > 0 ? `Likely finish ${p85} — ${gapWords(slipDays)} after target`
+    : slipDays < 0 ? `Likely finish ${p85} — ${gapWords(slipDays)} to spare`
+    : `Likely finish ${p85}, right on target`;
   return {
     status,
     pct,
-    verdict: `${pct}% chance of making ${shortDate(target, now)}. ${VERDICT_TAIL[status]}`,
+    verdict,
     slipDays,
-    detail,
+    detail: races + (slipDays > 0 ? draggingSentence(boxCount) : ''),
   };
 }
 
-export interface TimelineMark {
-  key: 'today' | 'p50' | 'p85' | 'p95' | 'target';
-  date: string;
-  /** 0..1 across the timeline. */
-  at: number;
+export interface FinishBar {
+  /** Weeks from today; the bar is "finished by the end of this week". */
+  week: number;
+  /** 0..1 of the tallest bar. */
+  height: number;
+  /** After the target week (the same cut the on-time % uses). */
+  late: boolean;
+  /** Less than 0.5% of races: drawn as a dash so the tail stays visible but quiet. */
+  tail: boolean;
+}
+
+export interface FinishWindow {
+  bars: FinishBar[];
+  /** Columns on the axis (weeks 0..span-1). */
+  span: number;
+  /** Mark positions in weeks from today (fractional for the target). */
+  marks: { target?: number; p50: number; p85: number; p95: number };
 }
 
 /**
- * Positions for the forecast timeline: today on the left, then the P50–P95 range
- * and the target, with a little room after the last date so its label fits.
+ * The hero's finish-window chart: the forecast histogram as one bar per week from
+ * today, coloured by whether that week makes the target, plus where the target and
+ * P50/P85/P95 sit on the same week axis. Pure geometry over the existing forecast.
  */
-export function forecastTimeline(forecast: DatedForecast, now: string): TimelineMark[] {
-  const today = now.slice(0, 10);
-  const dates: Array<[TimelineMark['key'], string]> = [
-    ['today', today],
-    ['p50', forecast.p50Date],
-    ['p85', forecast.p85Date],
-    ['p95', forecast.p95Date],
-  ];
-  if (forecast.targetDate) dates.push(['target', forecast.targetDate]);
-  const start = Math.min(...dates.map(([, d]) => dayNumber(d)));
-  const end = Math.max(...dates.map(([, d]) => dayNumber(d)));
-  const span = Math.max(1, end - start) * 1.08;
-  return dates.map(([key, date]) => ({ key, date, at: (dayNumber(date) - start) / span }));
+const TAIL_WEEKS = 4;
+
+export function finishWindow(forecast: DatedForecast, now: string): FinishWindow {
+  const counts = Object.entries(forecast.histogram).map(([w, c]) => [Number(w), c] as const);
+  const max = Math.max(1, ...counts.map(([, c]) => c));
+  const total = Math.max(1, forecast.trials);
+  const targetDays = forecast.targetDate ? daysBetween(now, forecast.targetDate) : null;
+  const targetWeek = targetDays === null ? null : Math.floor(targetDays / 7);
+  const histLast = Math.max(0, ...counts.filter(([, c]) => c > 0).map(([w]) => w));
+  // A P95 past the last bar means unfinished (DNF) races; don't stretch the axis to the cap.
+  const p95 = Math.min(forecast.p95Weeks, histLast + 1);
+  // The last 5% of races can trail on for months; past a few weeks after P95 (or the
+  // target) they'd only squash the bars that matter, so the axis stops there.
+  const lastWeek = Math.min(Math.max(histLast, p95), Math.ceil(Math.max(p95, targetDays === null ? 0 : targetDays / 7)) + TAIL_WEEKS);
+  const bars: FinishBar[] = [];
+  for (let week = 0; week <= lastWeek; week++) {
+    const c = forecast.histogram[week] ?? 0;
+    if (c === 0) continue;
+    bars.push({ week, height: c / max, late: targetWeek !== null && week > targetWeek, tail: c / total < 0.005 });
+  }
+  const marks: FinishWindow['marks'] = {
+    p50: Math.min(forecast.p50Weeks, lastWeek),
+    p85: Math.min(forecast.p85Weeks, lastWeek),
+    p95: Math.min(forecast.p95Weeks, lastWeek),
+  };
+  if (targetDays !== null) marks.target = Math.max(0, targetDays / 7);
+  const span = Math.max(lastWeek, Math.ceil(marks.target ?? 0)) + 2;
+  return { bars, span, marks };
 }

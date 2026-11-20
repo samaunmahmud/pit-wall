@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, forecastTimeline, mostUrgentCall, raceHeadline, shortDate } from '../src/domain/raceStatus';
+import { daysBetween, finishWindow, gapWords, mostUrgentCall, raceHeadline, shortDate } from '../src/domain/raceStatus';
 import { gaugeLevel, TELEMETRY_LIMITS } from '../src/domain/telemetry';
 import type { DatedForecast, RadioCall } from '../src/domain/types';
 
@@ -71,8 +71,13 @@ describe('raceHeadline', () => {
   it('says box box below 50% and measures the slip from target to P85', () => {
     const h = raceHeadline(forecast(), true, NOW);
     expect(h).toMatchObject({ status: 'off_track', pct: 10, slipDays: 28 });
-    expect(h.verdict).toBe('10% chance of making 19 Dec. Box box.');
-    expect(h.detail).toBe('P85 finish 16 Jan 2027, 28 days after target.');
+    expect(h.verdict).toBe('Likely finish 16 Jan 2027 — 4 weeks after target');
+    expect(h.detail).toBe('85% of 10,000 simulated races finish by 16 Jan 2027.');
+  });
+  it('names how many epics are dragging a late date, and only a late one', () => {
+    expect(raceHeadline(forecast(), true, NOW, 2).detail).toMatch(/Two epics are dragging the date\.$/);
+    expect(raceHeadline(forecast(), true, NOW, 1).detail).toMatch(/One epic is dragging the date\.$/);
+    expect(raceHeadline(forecast({ onTimeProbability: 0.9, p85Date: '2026-12-18' }), true, NOW, 2).detail).not.toMatch(/dragging/);
   });
   it('uses the shared 80/50 bands', () => {
     expect(raceHeadline(forecast({ onTimeProbability: 0.5 }), true, NOW).status).toBe('at_risk');
@@ -80,7 +85,7 @@ describe('raceHeadline', () => {
   });
   it('reports days to spare when the P85 finish is early', () => {
     const h = raceHeadline(forecast({ onTimeProbability: 0.9, p85Date: '2026-12-18' }), true, NOW);
-    expect(h.detail).toBe('P85 finish 18 Dec, 1 day to spare.');
+    expect(h.verdict).toBe('Likely finish 18 Dec — 1 day to spare');
   });
   it('shows no odds without a reliable forecast', () => {
     expect(raceHeadline(forecast(), false, NOW)).toMatchObject({ status: 'no_forecast', pct: null, slipDays: null });
@@ -92,16 +97,39 @@ describe('raceHeadline', () => {
   });
 });
 
-describe('forecastTimeline', () => {
-  it('runs from today, in date order, with room after the last mark', () => {
-    const marks = forecastTimeline(forecast(), NOW);
-    const at = Object.fromEntries(marks.map((m) => [m.key, m.at]));
-    expect(at.today).toBe(0);
-    expect(at.today! < at.target! && at.target! < at.p50! && at.p50! < at.p85! && at.p85! < at.p95!).toBe(true);
-    expect(at.p95).toBeLessThan(1);
+describe('gapWords', () => {
+  it('counts days under two weeks and rounds to weeks after', () => {
+    expect(gapWords(1)).toBe('1 day');
+    expect(gapWords(-13)).toBe('13 days');
+    expect(gapWords(14)).toBe('2 weeks');
+    expect(gapWords(31)).toBe('4 weeks');
   });
-  it('omits the target mark when there is no target', () => {
-    expect(forecastTimeline(forecast({ targetDate: undefined }), NOW).map((m) => m.key)).not.toContain('target');
+});
+
+describe('finishWindow', () => {
+  const f = forecast({ histogram: { 3: 60, 4: 900, 5: 4000, 6: 3000, 9: 2000, 12: 30, 13: 0 }, p50Weeks: 5, p85Weeks: 9, p95Weeks: 9 });
+  it('draws one bar per week with races, scaled to the tallest', () => {
+    const w = finishWindow(f, NOW);
+    expect(w.bars.map((b) => b.week)).toEqual([3, 4, 5, 6, 9, 12]);
+    expect(w.bars.find((b) => b.week === 5)!.height).toBe(1);
+    expect(w.bars.find((b) => b.week === 12)!.tail).toBe(true);
+    expect(w.bars.find((b) => b.week === 3)!.tail).toBe(false);
+  });
+  it('colours bars after the target week as late, using the on-time cut', () => {
+    // 35 days to the target = week 5 still on time.
+    const w = finishWindow(f, NOW);
+    expect(w.bars.filter((b) => !b.late).map((b) => b.week)).toEqual([3, 4, 5]);
+    expect(w.marks.target).toBe(5);
+  });
+  it('puts the percentiles on the same week axis, with room after the last bar', () => {
+    const w = finishWindow(f, NOW);
+    expect(w.marks).toMatchObject({ p50: 5, p85: 9, p95: 9 });
+    expect(w.span).toBe(14);
+  });
+  it('has no target mark or late bars without a target', () => {
+    const w = finishWindow(forecast({ ...f, targetDate: undefined }), NOW);
+    expect(w.marks.target).toBeUndefined();
+    expect(w.bars.some((b) => b.late)).toBe(false);
   });
 });
 
@@ -110,5 +138,23 @@ describe('gaugeLevel', () => {
     expect(gaugeLevel(TELEMETRY_LIMITS.engineTemp.watch - 1, TELEMETRY_LIMITS.engineTemp)).toBe('green');
     expect(gaugeLevel(TELEMETRY_LIMITS.engineTemp.watch, TELEMETRY_LIMITS.engineTemp)).toBe('amber');
     expect(gaugeLevel(TELEMETRY_LIMITS.tyreWear.box, TELEMETRY_LIMITS.tyreWear)).toBe('red');
+  });
+});
+
+describe('finishWindow with unfinished races', () => {
+  it('does not stretch the axis to the simulation cap', () => {
+    const w = finishWindow(forecast({ histogram: { 4: 5000, 6: 3000 }, p50Weeks: 4, p85Weeks: 105, p95Weeks: 105 }), NOW);
+    expect(w.span).toBe(9);
+    expect(w.marks.p95).toBe(7);
+  });
+});
+
+describe('finishWindow with a long tail', () => {
+  it('stops the axis a few weeks after P95', () => {
+    const histogram: Record<number, number> = { 3: 5000, 5: 3000, 8: 1500 };
+    for (let w = 9; w < 60; w++) histogram[w] = 10;
+    const w = finishWindow(forecast({ histogram, p50Weeks: 3, p85Weeks: 5, p95Weeks: 8 }), NOW);
+    expect(Math.max(...w.bars.map((b) => b.week))).toBe(12);
+    expect(w.span).toBe(14);
   });
 });
