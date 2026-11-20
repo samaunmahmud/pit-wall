@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { tyreTrendRadioCalls } from '@domain/radio';
-import { mostUrgentCall } from '@domain/raceStatus';
+import { mostUrgentCall, radioFeed } from '@domain/raceStatus';
 import { hasReliableForecast } from '@domain/readiness';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, TelemetrySnapshot } from '@domain/types';
@@ -114,7 +114,7 @@ export default function App() {
             <Track cars={race.cars} selected={selected} onSelect={setSelected}>
               {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} />}
             </Track>
-            <RadioFeed calls={radio} />
+            <RadioFeed calls={radioFeed(radio)} />
             <StrategyPanel
               key={race.generatedAt}
               cars={race.cars}

@@ -3,6 +3,9 @@ import { riskScore } from './telemetry';
 import type { CarTrend, RaceTrends } from './trends';
 import type { CarTelemetry, DatedForecast, RadioCall } from './types';
 
+/** The one call about the whole race's forecast (the others are about one epic or the sprint). */
+export const FORECAST_CALL_ID = 'radio-forecast';
+
 /**
  * Deterministic, rule-based radio calls. These are the guaranteed baseline;
  * the LLM layer can rephrase or expand them, but never invent the numbers.
@@ -24,21 +27,21 @@ export function generateRadioCalls(
     const pct = Math.round(forecast.onTimeProbability * 100);
     if (pct < 50) {
       calls.push({
-        id: id(),
+        id: FORECAST_CALL_ID,
         priority: 'box',
         createdAt: at,
         message: `Box box. ${pct}% chance of making ${forecast.targetDate}. P85 finish is ${forecast.p85Date}. We need a strategy call.`,
       });
     } else if (pct < 80) {
       calls.push({
-        id: id(),
+        id: FORECAST_CALL_ID,
         priority: 'warning',
         createdAt: at,
         message: `Target is marginal. ${pct}% on-time, P85 ${forecast.p85Date}. Manage the gap.`,
       });
     } else {
       calls.push({
-        id: id(),
+        id: FORECAST_CALL_ID,
         priority: 'info',
         createdAt: at,
         message: `Good pace. ${pct}% on-time for ${forecast.targetDate}. Keep it clean.`,

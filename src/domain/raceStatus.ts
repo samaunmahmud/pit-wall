@@ -1,4 +1,5 @@
 import { deliveryStatus, type DeliveryStatus } from './stakeholderUpdate';
+import { FORECAST_CALL_ID } from './radio';
 import type { DatedForecast, RadioCall, RadioPriority } from './types';
 
 /**
@@ -42,6 +43,15 @@ export function mostUrgentCall(calls: readonly RadioCall[]): RadioCall | null {
     if (byPriority < 0 || (byPriority === 0 && c.epicKey && !best.epicKey)) best = c;
   }
   return best;
+}
+
+/**
+ * The team radio under the hero: every call except the two the hero already says,
+ * the engineer's call itself and the whole-race forecast call (the headline).
+ */
+export function radioFeed(calls: readonly RadioCall[]): RadioCall[] {
+  const shown = mostUrgentCall(calls);
+  return calls.filter((c) => c !== shown && c.id !== FORECAST_CALL_ID);
 }
 
 export interface RaceHeadline {

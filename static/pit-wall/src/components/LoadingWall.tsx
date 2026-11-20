@@ -20,8 +20,8 @@ export function LoadingWall() {
         <SkeletonPanel area="tower" title="Timing tower" rows={6} />
         <SkeletonPanel area="track" title="Circuit" rows={0} tall />
         <SkeletonPanel area="radio" title="Team radio" rows={3} />
-        <SkeletonPanel area="forecast" title="Finish forecast" rows={2} />
         <SkeletonPanel area="strategy" title="Strategy call" rows={3} />
+        <SkeletonPanel area="qualifying" title="Qualifying" rows={3} />
       </main>
     </div>
   );

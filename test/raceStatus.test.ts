@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, finishWindow, gapWords, mostUrgentCall, raceHeadline, shortDate } from '../src/domain/raceStatus';
+import { daysBetween, finishWindow, gapWords, mostUrgentCall, raceHeadline, radioFeed, shortDate } from '../src/domain/raceStatus';
+import { FORECAST_CALL_ID } from '../src/domain/radio';
 import { gaugeLevel, TELEMETRY_LIMITS } from '../src/domain/telemetry';
 import type { DatedForecast, RadioCall } from '../src/domain/types';
 
@@ -156,5 +157,19 @@ describe('finishWindow with a long tail', () => {
     const w = finishWindow(forecast({ histogram, p50Weeks: 3, p85Weeks: 5, p95Weeks: 8 }), NOW);
     expect(Math.max(...w.bars.map((b) => b.week))).toBe(12);
     expect(w.span).toBe(14);
+  });
+});
+
+describe('radioFeed', () => {
+  it('drops the engineer\'s call and the forecast call the hero already shows', () => {
+    const forecastCall = call('box', undefined, FORECAST_CALL_ID);
+    const pit4 = call('box', 'PIT-4');
+    const pit3 = call('box', 'PIT-3');
+    const watch = call('warning', 'PIT-5');
+    expect(radioFeed([forecastCall, pit4, pit3, watch])).toEqual([pit3, watch]);
+  });
+  it('keeps a sprint call without an epic', () => {
+    const q = call('warning', undefined, 'radio-qualifying-board');
+    expect(radioFeed([call('box', 'PIT-4'), q])).toEqual([q]);
   });
 });

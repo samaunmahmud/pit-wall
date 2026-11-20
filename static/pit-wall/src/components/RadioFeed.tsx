@@ -29,7 +29,7 @@ export function RadioFeed({ calls }: { calls: RadioCall[] }) {
         {calls.map((c) => (
           <li key={c.id} className={`radio-call prio-${c.priority}`}>
             <div className="radio-meta">
-              <span className="radio-prio">{c.priority === 'box' ? 'BOX BOX' : c.priority === 'warning' ? 'WATCH' : 'INFO'}</span>
+              <span className="radio-prio">{c.id.startsWith('radio-qualifying') ? 'Qualifying' : c.priority === 'box' ? 'Box box' : c.priority === 'warning' ? 'Watch' : 'Radio'}</span>
               {c.epicKey && <span className="radio-epic">{c.epicKey}</span>}
               {!muted && (
                 <button type="button" className="ghost-btn small play-btn" onClick={() => speak(c.message)} aria-label="Play radio call">
@@ -40,7 +40,7 @@ export function RadioFeed({ calls }: { calls: RadioCall[] }) {
             <p className="radio-msg">{c.message}</p>
           </li>
         ))}
-        {calls.length === 0 && <li className="radio-empty">Radio quiet. Clean air.</li>}
+        {calls.length === 0 && <li className="radio-empty">Nothing else on the radio. The engineer's call is up top.</li>}
       </ul>
     </section>
   );

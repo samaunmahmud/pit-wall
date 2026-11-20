@@ -426,13 +426,13 @@ b, strong { font-weight: 700; }
   animation: breathe-edge 2.4s ease-in-out infinite;
 }
 .radio-meta { display: flex; gap: 8px; align-items: center; margin-bottom: 3px; }
-.radio-prio { font: 800 11px var(--sans); letter-spacing: 0.04em; }
+.radio-prio { font: 600 var(--fs-xs) var(--mono); text-transform: uppercase; letter-spacing: 0.06em; }
 .prio-box .radio-prio { color: var(--alert); }
 .prio-warning .radio-prio { color: var(--warn); }
 .prio-info .radio-prio { color: var(--accent); }
-.radio-epic { font: 700 11px var(--sans); color: var(--text-2); padding: 1px 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.06); }
+.radio-epic { font: 500 var(--fs-xs) var(--mono); color: var(--text-3); }
 .play-btn { margin-left: auto; }
-.radio-msg { margin: 0; font-size: 13px; color: var(--text); }
+.radio-msg { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--text); }
 .radio-empty { color: var(--text-3); }
 
 /* ---------- Forecast ---------- */
