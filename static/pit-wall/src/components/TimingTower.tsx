@@ -56,7 +56,7 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
                   <span className="epic-name">{c.name}</span>
                   <span className="epic-meta">
                     <span className="epic-key">{c.epicKey}</span>
-                    <span className={`state-word tone-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
+                    <span className={`tag tag-sm tag-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
                   </span>
                 </span>
                 <span className="num mono done-cell">
@@ -88,7 +88,7 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
 }
 
 const STATE = {
-  green: { word: 'On track', tone: 'ok' },
+  green: { word: 'On track', tone: 'faint' },
   amber: { word: 'Watch', tone: 'warn' },
   red: { word: 'Box', tone: 'alert' },
 } as const;
