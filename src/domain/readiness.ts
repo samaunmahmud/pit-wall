@@ -22,7 +22,7 @@ export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNo
     return [{
       code: 'no_epics',
       severity: 'blocking',
-      title: 'NO CARS ON THE GRID',
+      title: 'No cars on the grid',
       detail: 'This project has no epics yet. Each epic is a car on track: create epics and add work items under them.',
     }];
   }
@@ -33,7 +33,7 @@ export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNo
     return [{
       code: 'no_work',
       severity: 'blocking',
-      title: 'CARS ARE IN THE GARAGE',
+      title: 'Cars are in the garage',
       detail: `${epics.length} epic${epics.length === 1 ? '' : 's'} found, but no work items are linked to them. Add stories or tasks under your epics to start the race.`,
     }];
   }
@@ -47,21 +47,21 @@ export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNo
     notices.push({
       code: 'chequered_flag',
       severity: 'info',
-      title: 'CHEQUERED FLAG',
+      title: 'Chequered flag',
       detail: 'Every work item is done. Set up the next race when the new release starts.',
     });
   } else if (activeWeeks === 0) {
     notices.push({
       code: 'no_history',
       severity: 'warning',
-      title: 'NO LAP TIMES YET',
+      title: 'No lap times yet',
       detail: `Nothing was completed in the last ${plural(weeks, 'week')}, so there's no pace to forecast from. The finish forecast appears once work starts closing, or widen the throughput window in race setup.`,
     });
   } else if (activeWeeks < MIN_ACTIVE_WEEKS) {
     notices.push({
       code: 'thin_history',
       severity: 'warning',
-      title: 'LOW-CONFIDENCE FORECAST',
+      title: 'Low-confidence forecast',
       detail:
         activeWeeks === weeks
           ? `This project only has ${plural(weeks, 'week')} of history so far. Treat the dates as rough until more laps are in.`
@@ -74,7 +74,7 @@ export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNo
     notices.push({
       code: 'unlinked_work',
       severity: 'info',
-      title: 'WORK OFF TRACK',
+      title: 'Work off track',
       detail: `${unlinked} work item${unlinked === 1 ? ' sits' : 's sit'} outside any epic. ${unlinked === 1 ? 'It counts' : 'They count'} toward the finish forecast but ${unlinked === 1 ? "doesn't" : "don't"} appear as a car.`,
     });
   }

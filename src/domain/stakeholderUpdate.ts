@@ -113,8 +113,7 @@ export function buildStakeholderUpdate(state: RaceState): StakeholderUpdate {
 
   const caveats = state.notices
     .filter((n) => n.severity !== 'info' && n.code !== 'no_history')
-    // Notice titles are UI capitals; sentence case reads better in an email.
-    .map((n) => `${n.title.charAt(0)}${n.title.slice(1).toLowerCase()}: ${n.detail}`);
+    .map((n) => `${n.title}: ${n.detail}`);
 
   return {
     projectKey: state.projectKey,

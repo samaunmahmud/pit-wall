@@ -114,8 +114,8 @@ describe('buildStakeholderUpdate', () => {
   it('gives no dates without history and keeps warnings as notes', () => {
     const u = buildStakeholderUpdate(
       race([car('A', { state: 'amber', pace: 0 })], 0, [
-        { code: 'no_history', severity: 'warning', title: 'NO LAP TIMES YET', detail: 'x' },
-        { code: 'unlinked_work', severity: 'warning', title: 'UNLINKED WORK', detail: '4 items have no epic.' },
+        { code: 'no_history', severity: 'warning', title: 'No lap times yet', detail: 'x' },
+        { code: 'unlinked_work', severity: 'warning', title: 'Unlinked work', detail: '4 items have no epic.' },
       ]),
     );
     expect(u.status).toBe('no_forecast');

@@ -31,32 +31,32 @@ export const FAILURE_COPY: Record<FailureCode, { title: string; hint: string; re
   // Jira returns the same 400 for a project that doesn't exist and one you can't
   // browse, so the copy must not claim to know which it is.
   permission_denied: {
-    title: 'TRACK UNAVAILABLE',
+    title: 'Track unavailable',
     hint: "Project not found, or you don't have access to it.",
     retry: true,
   },
   not_found: {
-    title: 'TRACK NOT FOUND',
+    title: 'Track not found',
     hint: "This project couldn't be found. It may have been renamed, archived or deleted.",
     retry: false,
   },
   rate_limited: {
-    title: 'RED FLAG · RATE LIMITED',
+    title: 'Red flag · rate limited',
     hint: 'Jira asked us to slow down. Wait a few seconds and retry.',
     retry: true,
   },
   jira_unavailable: {
-    title: 'RED FLAG · JIRA UNAVAILABLE',
+    title: 'Red flag · Jira unavailable',
     hint: "Jira didn't respond properly. This is usually temporary, so retry in a moment.",
     retry: true,
   },
   invalid_input: {
-    title: 'INVALID REQUEST',
+    title: 'Invalid request',
     hint: 'Something in the request was rejected. Check the race setup and try again.',
     retry: false,
   },
   unknown: {
-    title: 'TELEMETRY LOST',
+    title: 'Telemetry lost',
     hint: 'Something unexpected went wrong loading the race. Retry, and if it keeps happening, check the app logs.',
     retry: true,
   },
