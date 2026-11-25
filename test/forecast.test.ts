@@ -46,6 +46,16 @@ describe('toDatedForecast', () => {
     expect(d.onTimeProbability).toBe(1);
     expect(toDatedForecast(r, '2026-11-02', '2026-11-20').onTimeProbability).toBe(0);
   });
+
+  it('counts a finish on the target date as on time whatever the hour', () => {
+    const r = monteCarloForecast({ weeklyThroughput: [5], remaining: 20, trials: 100 });
+    // Four weeks from 2 Nov is 30 Nov, the same day as P50.
+    for (const start of ['2026-11-02', '2026-11-02T00:00:00.000Z', '2026-11-02T14:09:00.000Z', '2026-11-02T23:59:00.000Z']) {
+      const d = toDatedForecast(r, start, '2026-11-30');
+      expect(d.p50Date).toBe('2026-11-30');
+      expect(d.onTimeProbability).toBe(1);
+    }
+  });
 });
 
 describe('weeklyThroughputFrom', () => {

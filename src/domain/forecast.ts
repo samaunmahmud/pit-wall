@@ -104,7 +104,10 @@ export function toDatedForecast(
     p95Date: addDays(startDate, result.p95Weeks * 7),
   };
   if (targetDate) {
-    const daysToTarget = (new Date(targetDate).getTime() - new Date(startDate).getTime()) / DAY_MS;
+    // Whole calendar days, both as dates: the percentile dates above drop the start's
+    // time of day, so the on-time cut must too, or a target week would count as late
+    // after midday and on time before it.
+    const daysToTarget = (Date.parse(targetDate.slice(0, 10)) - Date.parse(startDate.slice(0, 10))) / DAY_MS;
     const weeksAvailable = Math.floor(daysToTarget / 7);
     let onTime = 0;
     for (const [weeks, count] of Object.entries(result.histogram)) {
