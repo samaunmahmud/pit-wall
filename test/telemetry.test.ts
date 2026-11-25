@@ -65,3 +65,12 @@ describe('mock race', () => {
     expect(r.description).toContain('PIT-3');
   });
 });
+
+describe('raceElapsedShare', () => {
+  it('is the share of start-to-target gone, clamped', async () => {
+    const { raceElapsedShare } = await import('../src/domain/telemetry');
+    expect(raceElapsedShare('2026-11-01', '2026-11-11', new Date('2026-11-06T00:00:00Z'))).toBeCloseTo(0.5);
+    expect(raceElapsedShare('2026-11-01', '2026-11-11', new Date('2026-10-01T00:00:00Z'))).toBe(0.01);
+    expect(raceElapsedShare('2026-11-01', '2026-11-11', new Date('2026-12-01T00:00:00Z'))).toBe(1);
+  });
+});

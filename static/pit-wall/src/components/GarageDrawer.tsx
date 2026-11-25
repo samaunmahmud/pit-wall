@@ -16,18 +16,20 @@ const CALL_WORD = { box: 'Box', warning: 'Watch', info: 'Radio' } as const;
  * The garage: one epic opened up beside the wall. What colour it is and why,
  * where the tyre wear comes from, what to do, and a way into the work in Jira.
  */
-export function GarageDrawer({ car, trend, gain, calls, canSimulate, onSimulateCut, onClose }: {
+export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, onSimulateCut, onClose }: {
   car: CarTelemetry;
   trend?: CarTrend;
   gain?: CutGain;
   /** Radio calls about this epic. */
   calls: RadioCall[];
+  /** Share of the race gone, for "N items behind the plan line". */
+  elapsed?: number;
   canSimulate: boolean;
   onSimulateCut: (epicKey: string) => void;
   onClose: () => void;
 }) {
   const dialog = useDialog<HTMLElement>(onClose);
-  const g = useMemo(() => buildGarage(car, gain), [car, gain]);
+  const g = useMemo(() => buildGarage(car, gain, elapsed), [car, gain, elapsed]);
   const [linkError, setLinkError] = useState(false);
   const tyreMax = Math.max(car.tyreWear, ...g.tyre.map((p) => p.points), 1);
   const todo = Math.max(0, car.total - car.done - car.inProgress);

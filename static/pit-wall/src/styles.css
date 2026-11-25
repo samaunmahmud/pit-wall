@@ -690,6 +690,15 @@ kbd {
 .car-avatar.car-red .car-avatar-bg { fill: var(--alert-soft); stroke: rgba(255, 77, 79, 0.35); }
 .car-avatar.car-amber .car-avatar-bg { fill: rgba(255, 176, 32, 0.1); stroke: rgba(255, 176, 32, 0.3); }
 
+/* Ghost car: the plan line, an outline with no state colour. */
+.ghost { pointer-events: none; }
+.topcar-ghost .topcar-body { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.6; stroke-dasharray: 1.2 1; }
+.topcar-ghost .topcar-tyre { fill: none; stroke: rgba(255, 255, 255, 0.35); }
+.topcar-ghost .topcar-arm, .topcar-ghost .topcar-cockpit, .topcar-ghost .topcar-halo { opacity: 0.35; }
+.ghost-plate { fill: rgba(11, 15, 20, 0.85); stroke: rgba(255, 255, 255, 0.4); stroke-width: 1; stroke-dasharray: 3 2; }
+.ghost-text { fill: var(--text-2); }
+.ghost-leader { stroke: rgba(255, 255, 255, 0.3); stroke-width: 1; stroke-dasharray: 2 2; }
+
 /* ---------- Narrow screens ---------- */
 @media (max-width: 1100px) {
   .hero { grid-template-columns: auto minmax(0, 1fr); }

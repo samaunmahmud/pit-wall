@@ -143,7 +143,7 @@ export default function App() {
           <NoticeStrip notices={race.notices} />
           <main className="grid">
             <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} onOpen={openGarage} />
-            <Track cars={race.cars} selected={selected} onSelect={setSelected}>
+            <Track cars={race.cars} selected={selected} onSelect={setSelected} plan={race.plan?.elapsed}>
               {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} onOpenGarage={openGarage} />}
             </Track>
             <RadioFeed calls={radioFeed(radio)} />
@@ -168,6 +168,7 @@ export default function App() {
           trend={trends?.[garageCar.epicKey]}
           gain={race.cutGains.find((g) => g.epicKey === garageCar.epicKey)}
           calls={radio.filter((c) => c.epicKey === garageCar.epicKey)}
+          elapsed={race.plan?.elapsed}
           canSimulate={reliable && !blocking}
           onSimulateCut={simulateCut}
           onClose={closeGarage}

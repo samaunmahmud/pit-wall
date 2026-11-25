@@ -52,6 +52,16 @@ export function tyreWearParts(x: { blockers: number; oldestBlockerDays: number; 
 const sumParts = (p: TyreWearParts) => p.blockers + p.reopens + p.scope;
 
 /**
+ * Share of the race (start to target) gone by `now`, 0.01..1. The plan line: an
+ * epic on plan has finished this share of its work, which is what pace 1.00 means.
+ */
+export function raceElapsedShare(raceStart: string, targetDate: string, now: Date): number {
+  const start = new Date(raceStart).getTime();
+  const target = new Date(targetDate).getTime();
+  return clamp((now.getTime() - start) / Math.max(1, target - start), 0.01, 1);
+}
+
+/**
  * Turns raw Jira work items into per-epic "car" telemetry.
  *
  * Signals are deliberately team-level: engine temperature measures WIP pressure
@@ -64,8 +74,7 @@ export function computeCarTelemetry(
 ): CarTelemetry[] {
   const now = opts.now ?? new Date();
   const start = new Date(opts.raceStart).getTime();
-  const target = new Date(opts.targetDate).getTime();
-  const elapsedShare = clamp((now.getTime() - start) / Math.max(1, target - start), 0.01, 1);
+  const elapsedShare = raceElapsedShare(opts.raceStart, opts.targetDate, now);
 
   return epics.map((epic) => {
     const own = items.filter((i) => i.epicKey === epic.key);

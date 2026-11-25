@@ -55,8 +55,10 @@ function lanePoint(t: number, lane: number) {
   return { x: p.x + p.nx * LANE_OFFSET * lane, y: p.y + p.ny * LANE_OFFSET * lane };
 }
 
-export function Track({ cars, selected, onSelect, children }: {
+export function Track({ cars, selected, onSelect, plan, children }: {
   cars: CarTelemetry[];
+  /** Share of the race gone: where the ghost (plan) car sits. */
+  plan?: number;
   selected: string | null;
   onSelect: (key: string) => void;
   /** Detail for the selected car, shown under the circuit. */
@@ -68,18 +70,30 @@ export function Track({ cars, selected, onSelect, children }: {
   // Cars launch from the line on load and glide along the track itself when progress
   // changes: the layout reruns on the tweened progress every frame.
   const progress = useTweenList(cars.map((c) => c.progress), { duration: 1200 });
-  const slots = layoutTrack(
-    cars.map((c, i) => ({ key: c.epicKey, progress: progress[i] ?? c.progress })),
+  // The ghost joins the layout like a car, so it gets its own lane and its label
+  // dodges the chips. Its key is its label text, which no Jira key can look like.
+  const ghostKey = plan === undefined ? null : `Plan ${Math.round(plan * 100)}%`;
+  const ghostSlot = (all: CarSlot[]) => all.find((s) => s.key === ghostKey);
+  const laid = layoutTrack(
+    [
+      ...cars.map((c, i) => ({ key: c.epicKey, progress: progress[i] ?? c.progress })),
+      ...(ghostKey ? [{ key: ghostKey, progress: plan! }] : []),
+    ],
     CIRCUIT,
     chip.label,
   ).map(clampIntoView);
+  const ghost = ghostSlot(laid);
+  const slots = laid.filter((s) => s !== ghost);
   // Selected car drawn last, so its chip sits on top.
   slots.sort((a, b) => Number(a.key === selected) - Number(b.key === selected));
 
   const counts = { red: 0, amber: 0, green: 0 };
   for (const c of cars) counts[c.state]++;
   const start = CIRCUIT.pointAt(0);
-  const quarter = [0.25, 0.5, 0.75].map((t) => ({ t, p: CIRCUIT.pointAt(t) }));
+  // A lap marker right where the ghost sits would print over its label; the ghost says the % instead.
+  const quarter = [0.25, 0.5, 0.75]
+    .filter((t) => plan === undefined || Math.abs(t - plan) > 0.06)
+    .map((t) => ({ t, p: CIRCUIT.pointAt(t) }));
   const pitMid = CIRCUIT.pointAt(CIRCUIT.pitExit / 2);
 
   return (
@@ -143,6 +157,8 @@ export function Track({ cars, selected, onSelect, children }: {
           </text>
         </g>
 
+        {ghost && <GhostCar slot={ghost} k={Math.min(1.6, chip.font / BASE_CHIP_FONT)} behind={cars.filter((c) => c.progress < plan!).length} />}
+
         {slots.map((slot) => (
           <Car key={slot.key} slot={slot} car={byKey.get(slot.key)!} selected={selected === slot.key} onSelect={onSelect} k={Math.min(1.6, chip.font / BASE_CHIP_FONT)} />
         ))}
@@ -150,6 +166,29 @@ export function Track({ cars, selected, onSelect, children }: {
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * The plan line as a car: where an epic would be by now if it ran exactly to plan
+ * (the share of race time gone). A car behind its ghost is behind plan. One ghost
+ * serves every epic, because the plan is the same straight line for all of them.
+ */
+function GhostCar({ slot, k, behind }: { slot: CarSlot; k: number; behind: number }) {
+  const x0 = slot.labelX - slot.labelW / 2;
+  const y0 = slot.labelY - slot.labelH / 2;
+  return (
+    <g className="ghost" role="img" aria-label={`${slot.key} of the race gone. ${behind} epic${behind === 1 ? '' : 's'} behind plan.`}>
+      <title>{`Plan line: an on-plan epic would be ${slot.key.replace('Plan ', '')} done by now`}</title>
+      <line x1={fmt(slot.x)} y1={fmt(slot.y)} x2={fmt(slot.labelX)} y2={fmt(slot.labelY)} className="ghost-leader" />
+      <g transform={`translate(${fmt(slot.x)} ${fmt(slot.y)}) rotate(${fmt(headingAt(slot.t))}) scale(${fmt(0.85 * k)})`}>
+        <TopCar className="topcar-ghost" />
+      </g>
+      <rect x={fmt(x0)} y={fmt(y0)} width={fmt(slot.labelW)} height={slot.labelH} rx={4 * k} className="ghost-plate" />
+      <text x={fmt(slot.labelX)} y={fmt(slot.labelY)} textAnchor="middle" dominantBaseline="central" className="chip-text ghost-text">
+        {slot.key}
+      </text>
+    </g>
   );
 }
 

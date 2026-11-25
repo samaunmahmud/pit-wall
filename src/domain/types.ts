@@ -126,7 +126,17 @@ export interface RaceState {
   qualifying: QualifyingView | null;
   /** Days gained per epic if boxed alone; empty without a reliable forecast. */
   cutGains: CutGain[];
+  /** The plan line the ghost car drives. Optional so older payloads still parse. */
+  plan?: RacePlan;
   source: 'live' | 'mock';
+}
+
+/** Where an on-plan epic would be by now: a straight line from race start to target. */
+export interface RacePlan {
+  raceStart: string;
+  targetDate: string;
+  /** 0.01..1 share of the race gone (domain/telemetry raceElapsedShare). */
+  elapsed: number;
 }
 
 /** Per-project race setup, edited in the settings panel and stored in KVS. */

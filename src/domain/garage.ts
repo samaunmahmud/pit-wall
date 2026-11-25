@@ -56,7 +56,20 @@ export function garageLinks(epicKey: string): Garage['links'] {
 
 const listWords = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`);
 
-export function buildGarage(car: CarTelemetry, gain?: CutGain): Garage {
+/**
+ * Items ahead (+) or behind (−) the plan line: what's done against what an on-plan
+ * epic of this size would have done by now. Null without a plan or work.
+ */
+export function itemsVsPlan(car: CarTelemetry, elapsed: number | undefined): number | null {
+  if (elapsed === undefined || car.total === 0) return null;
+  return car.done - Math.round(elapsed * car.total);
+}
+
+const vsPlanWords = (n: number) =>
+  n === 0 ? 'Level with the plan line.' : `${items(Math.abs(n))} ${n > 0 ? 'ahead of' : 'behind'} the plan line.`;
+
+export function buildGarage(car: CarTelemetry, gain?: CutGain, elapsed?: number): Garage {
+  const vsPlan = itemsVsPlan(car, elapsed);
   const reopens = car.reopens ?? 0;
   const churnShare = car.total === 0 ? 0 : car.addedSinceStart / car.total;
   const parts = tyreWearParts({ blockers: car.blockers, oldestBlockerDays: car.oldestBlockerDays, reopens, churnShare });
@@ -66,7 +79,8 @@ export function buildGarage(car: CarTelemetry, gain?: CutGain): Garage {
   // so it reads red here only when the car itself is red.
   const paceLevel: Level =
     car.pace < L.pace.box && car.state === 'red' ? 'red' : car.pace < L.pace.watch ? 'amber' : 'green';
-  const elapsed = car.pace > 0 && car.progress > 0 ? Math.min(1, car.progress / car.pace) : null;
+  // Prefer the race's own elapsed share; older callers can still derive it from pace.
+  const raceGone = elapsed ?? (car.pace > 0 && car.progress > 0 ? Math.min(1, car.progress / car.pace) : null);
 
   const factors: GarageFactor[] = [
     {
@@ -76,9 +90,9 @@ export function buildGarage(car: CarTelemetry, gain?: CutGain): Garage {
       value: car.pace.toFixed(2),
       detail:
         car.total === 0 ? 'No work in this epic yet.'
-        : car.progress === 0 ? 'Nothing finished yet.'
-        : elapsed !== null ? `${pct(car.progress)} done with ${pct(elapsed)} of the race gone. 1.00 is on plan.`
-        : `${pct(car.progress)} done.`,
+        : car.progress === 0 ? `Nothing finished yet.${vsPlan ? ` ${vsPlanWords(vsPlan)}` : ''}`
+        : raceGone === null ? `${pct(car.progress)} done.`
+        : `${pct(car.progress)} done with ${pct(raceGone)} of the race gone.${vsPlan === null ? ' 1.00 is on plan.' : ` ${vsPlanWords(vsPlan)}`}`,
     },
     {
       key: 'tyre',

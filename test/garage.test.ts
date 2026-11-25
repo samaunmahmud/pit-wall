@@ -98,3 +98,18 @@ describe('garageLinks', () => {
     expect(garageLinks('pit-4')).toBeNull();
   });
 });
+
+describe('the plan line', () => {
+  it('counts items ahead of or behind an on-plan epic of the same size', async () => {
+    const { itemsVsPlan } = await import('../src/domain/garage');
+    // 30 items, half the race gone: on plan would be 15 done.
+    expect(itemsVsPlan(car({ done: 10 }), 0.5)).toBe(-5);
+    expect(itemsVsPlan(car({ done: 18 }), 0.5)).toBe(3);
+    expect(itemsVsPlan(car({ total: 0, done: 0 }), 0.5)).toBeNull();
+    expect(itemsVsPlan(car(), undefined)).toBeNull();
+  });
+  it('says it in the pace detail', () => {
+    const pace = buildGarage(car({ done: 10, progress: 1 / 3 }), undefined, 0.5).factors.find((f) => f.key === 'pace')!;
+    expect(pace.detail).toBe('33% done with 50% of the race gone. 5 items behind the plan line.');
+  });
+});
