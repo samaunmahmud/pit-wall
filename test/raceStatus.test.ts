@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, finishWindow, gapWords, mostUrgentCall, raceHeadline, radioFeed, shortDate } from '../src/domain/raceStatus';
+import { daysBetween, finishOdds, finishWindow, oddsWords, gapWords, mostUrgentCall, raceHeadline, radioFeed, shortDate } from '../src/domain/raceStatus';
 import { FORECAST_CALL_ID } from '../src/domain/radio';
 import { gaugeLevel, TELEMETRY_LIMITS } from '../src/domain/telemetry';
 import type { DatedForecast, RadioCall } from '../src/domain/types';
@@ -171,5 +171,37 @@ describe('radioFeed', () => {
   it('keeps a sprint call without an epic', () => {
     const q = call('warning', undefined, 'radio-qualifying-board');
     expect(radioFeed([call('box', 'PIT-4'), q])).toEqual([q]);
+  });
+});
+
+describe('finishOdds', () => {
+  const f = forecast({ histogram: { 3: 1000, 5: 4000, 9: 4500 }, trials: 10000, dnfRate: 0.05 });
+  it('adds up races finished by the end of the week', () => {
+    expect(finishOdds(f, 2).chance).toBe(0);
+    expect(finishOdds(f, 3).chance).toBe(0.1);
+    expect(finishOdds(f, 6).chance).toBe(0.5);
+    expect(finishOdds(f, 40).chance).toBe(0.95);
+  });
+  it('dates the week the same way as the percentile dates', () => {
+    expect(finishOdds(f, 9)).toMatchObject({ week: 9, date: '2027-01-16' });
+    expect(f.p85Date).toBe(finishOdds(f, f.p85Weeks).date);
+  });
+  it('agrees with the on-time chance at the target week', () => {
+    // Target 19 Dec is 35 days after the 14 Nov start: week 5.
+    expect(finishOdds(f, 5).chance).toBe(0.5);
+  });
+  it('clamps fractional and negative weeks', () => {
+    expect(finishOdds(f, 5.9).week).toBe(5);
+    expect(finishOdds(f, -3)).toMatchObject({ week: 0, date: '2026-11-14', chance: 0 });
+  });
+});
+
+describe('oddsWords', () => {
+  it('never rounds a near-certainty to a certainty', () => {
+    expect(oddsWords(0)).toBe('0%');
+    expect(oddsWords(0.003)).toBe('<1%');
+    expect(oddsWords(0.62)).toBe('62%');
+    expect(oddsWords(0.998)).toBe('>99%');
+    expect(oddsWords(1)).toBe('100%');
   });
 });

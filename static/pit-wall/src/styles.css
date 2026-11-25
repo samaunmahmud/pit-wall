@@ -216,6 +216,16 @@ b, strong { font-weight: 700; }
 .fw-warn line { stroke: var(--warn); stroke-dasharray: 2 2; }
 .fw-warn .fw-name, .fw-warn .fw-date { fill: var(--warn); }
 .fw-alert .fw-name, .fw-alert .fw-date { fill: var(--alert); }
+.fw { cursor: crosshair; touch-action: pan-y; border-radius: var(--radius-sm); outline-offset: 4px; }
+.fw-svg rect.fw-after { opacity: 0.28; transition: opacity 120ms; }
+.fw-probe-fill { fill: rgba(255, 255, 255, 0.03); }
+.fw-probe line { stroke: var(--text); stroke-width: 1; }
+.fw-probe text { font: 600 11px var(--mono); fill: var(--text-2); }
+.fw-probe-ok .fw-probe-pct { fill: var(--ok); }
+.fw-probe-warn .fw-probe-pct { fill: var(--warn); }
+.fw-probe-alert .fw-probe-pct { fill: var(--alert); }
+.fw-hint { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--text-3); min-height: 1.4em; }
+.fw-probing .fw-hint { color: var(--text-2); }
 
 /* Engineer's call */
 .hero-call {

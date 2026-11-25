@@ -1,4 +1,5 @@
-import { finishWindow, mostUrgentCall, raceHeadline, shortDate, type FinishWindow } from '@domain/raceStatus';
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { finishOdds, finishWindow, mostUrgentCall, oddsWords, raceHeadline, shortDate, type FinishWindow } from '@domain/raceStatus';
 import type { DeliveryStatus } from '@domain/stakeholderUpdate';
 import type { CarTelemetry, DatedForecast, RadioCall } from '@domain/types';
 import { TickNumber } from '../motion';
@@ -90,10 +91,16 @@ interface Mark { key: MarkKey; week: number; name: string; date: string; tone?: 
  * The forecast histogram, folded into the hero: one bar per week from today, green
  * when that week makes the target and red when it doesn't. The gap from the target
  * to the P85 finish is boxed and labelled, and the percentiles sit under the axis.
+ * It is also a slider: point at (or arrow to) any week to read the chance of
+ * finishing by then, the question a lead gets asked about dates nobody planned for.
  */
 function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecast; now: string; slipDays: number | null }) {
   const [box, { width }] = useSize<HTMLDivElement>();
+  const [probe, setProbe] = useState<number | null>(null);
   const win: FinishWindow = finishWindow(forecast, now);
+  const lastCol = win.span - 1;
+  const odds = probe === null ? null : finishOdds(forecast, probe);
+  const restWeek = Math.round(win.marks.target !== undefined ? Math.max(0, win.marks.target - 1) : win.marks.p85);
   const late = slipDays !== null && slipDays > 0;
   const colW = width > 0 ? width / win.span : 0;
   const x = (week: number) => (week + 0.5) * colW;
@@ -127,11 +134,49 @@ function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecas
     slipDays !== null ? (late ? `P85 is ${slipDays} days after target.` : `P85 is ${-slipDays} days before target.`) : '',
   ].join(' ');
 
+  const weekAt = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return Math.max(0, Math.min(lastCol, Math.floor(((e.clientX - r.left) / Math.max(1, r.width)) * win.span)));
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const from = probe ?? restWeek;
+    const next =
+      e.key === 'ArrowRight' || e.key === 'ArrowUp' ? from + 1
+      : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? from - 1
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? lastCol
+      : e.key === 'Escape' ? null
+      : undefined;
+    if (next === undefined) return;
+    e.preventDefault();
+    setProbe(next === null ? null : Math.max(0, Math.min(lastCol, next)));
+  };
+  const readout = odds
+    ? `${oddsWords(odds.chance)} chance of finishing by ${shortDate(odds.date, now)}`
+    : 'Point at any week to read the odds of finishing by then.';
+  const probeX = odds ? x(odds.week) + barW / 2 + 2 : 0;
+  const bubbleAnchor = probeX > width - 90 ? 'end' : probeX < 90 ? 'start' : 'middle';
+
   return (
-    <div className="fw" ref={box} role="img" aria-label={label}>
+    <div
+      className={`fw${odds ? ' fw-probing' : ''}`}
+      ref={box}
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={lastCol}
+      aria-valuenow={odds?.week ?? restWeek}
+      aria-valuetext={odds ? readout : `Week ${restWeek}. Use the arrow keys to read the odds for each week.`}
+      onPointerMove={(e) => setProbe(weekAt(e))}
+      onPointerDown={(e) => setProbe(weekAt(e))}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setProbe(null)}
+      onKeyDown={onKey}
+      onBlur={() => setProbe(null)}
+    >
       {width > 0 && (
         <svg width={width} height={BAR_AREA + 40} className="fw-svg" aria-hidden="true">
-          {late && targetX !== null && p85X > targetX && (
+          {!odds && late && targetX !== null && p85X > targetX && (
             <g className="fw-slip">
               <rect x={targetX} y={14} width={p85X - targetX} height={BAR_AREA - 14} rx={2} />
               <text x={(targetX + p85X) / 2} y={9} textAnchor="middle">+{slipDays} days</text>
@@ -148,7 +193,7 @@ function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecas
                 width={barW}
                 height={Math.max(3, b.height * (BAR_AREA - 22))}
                 rx={1.5}
-                className={b.late ? 'fw-late' : 'fw-ok'}
+                className={`${b.late ? 'fw-late' : 'fw-ok'}${odds && b.week > odds.week ? ' fw-after' : ''}`}
                 style={{ animationDelay: `${b.week * 25}ms` }}
               />
             ),
@@ -165,8 +210,19 @@ function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecas
               </g>
             );
           })}
+          {odds && (
+            <g className={`fw-probe fw-probe-${odds.chance >= 0.8 ? 'ok' : odds.chance >= 0.5 ? 'warn' : 'alert'}`}>
+              <rect x={0} y={0} width={Math.max(0, probeX)} height={BAR_AREA} className="fw-probe-fill" />
+              <line x1={probeX} x2={probeX} y1={12} y2={BAR_AREA + 5} />
+              <text x={probeX + (bubbleAnchor === 'start' ? 4 : bubbleAnchor === 'end' ? -4 : 0)} y={9} textAnchor={bubbleAnchor}>
+                <tspan className="fw-probe-pct">{oddsWords(odds.chance)}</tspan>
+                <tspan className="fw-probe-date"> by {shortDate(odds.date, now)}</tspan>
+              </text>
+            </g>
+          )}
         </svg>
       )}
+      <p className="fw-hint" aria-hidden="true">{readout}</p>
     </div>
   );
 }

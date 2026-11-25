@@ -1,5 +1,6 @@
 import { deliveryStatus, type DeliveryStatus } from './stakeholderUpdate';
 import { FORECAST_CALL_ID } from './radio';
+import { addDays } from './forecast';
 import type { DatedForecast, RadioCall, RadioPriority } from './types';
 
 /**
@@ -175,4 +176,40 @@ export function finishWindow(forecast: DatedForecast, now: string): FinishWindow
   if (targetDays !== null) marks.target = Math.max(0, targetDays / 7);
   const span = Math.max(lastWeek, Math.ceil(marks.target ?? 0)) + 2;
   return { bars, span, marks };
+}
+
+export interface FinishOdds {
+  /** Weeks from the forecast start. */
+  week: number;
+  /** The date the week ends: finishing "by" this date, as P50/P85/P95 dates are counted. */
+  date: string;
+  /** 0..1 share of simulated races finished by the end of this week. */
+  chance: number;
+}
+
+/**
+ * The scrubber under the hero chart: for any week on the axis, the chance of
+ * finishing by then. Cumulative over the same histogram and the same week-to-date
+ * rule as the on-time % and the percentile dates, so the numbers always agree.
+ * Unfinished (DNF) races never count as finished.
+ */
+export function finishOdds(forecast: DatedForecast, week: number): FinishOdds {
+  const w = Math.max(0, Math.floor(week));
+  let finished = 0;
+  for (const [k, c] of Object.entries(forecast.histogram)) if (Number(k) <= w) finished += c;
+  return {
+    week: w,
+    date: addDays(forecast.startDate, w * 7),
+    chance: forecast.trials > 0 ? Math.min(1, finished / forecast.trials) : 0,
+  };
+}
+
+/** "62%", but "<1%" and ">99%" at the ends so a near-certainty never reads as a certainty. */
+export function oddsWords(chance: number): string {
+  if (chance <= 0) return '0%';
+  if (chance >= 1) return '100%';
+  const pct = Math.round(chance * 100);
+  if (pct < 1) return '<1%';
+  if (pct > 99) return '>99%';
+  return `${pct}%`;
 }
