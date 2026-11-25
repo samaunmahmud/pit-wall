@@ -14,6 +14,7 @@ import { EmptyGrid, NoticeStrip } from './components/Notices';
 import { QualifyingPanel } from './components/QualifyingPanel';
 import { RadioFeed } from './components/RadioFeed';
 import { SettingsPanel } from './components/SettingsPanel';
+import { ShortcutsHelp, useShortcuts, type ShortcutAction } from './components/Shortcuts';
 import { StrategyPanel, type CutRequest } from './components/StrategyPanel';
 import { TelemetryTrace, TimingTower } from './components/TimingTower';
 import { TopBar } from './components/TopBar';
@@ -28,6 +29,7 @@ export default function App() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [debriefOpen, setDebriefOpen] = useState(false);
   const [garageKey, setGarageKey] = useState<string | null>(null);
+  const [keysOpen, setKeysOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<TelemetrySnapshot[] | null>(null);
 
   const load = useCallback(() => {
@@ -86,6 +88,27 @@ export default function App() {
     setGarageKey(key);
   }, []);
   const simulateCut = useCallback((epicKey: string) => setCutRequest((r) => ({ epicKey, id: (r?.id ?? 0) + 1 })), []);
+  const closeKeys = useCallback(() => setKeysOpen(false), []);
+
+  const onShortcut = (a: ShortcutAction) => {
+    if (a === 'help') return setKeysOpen(true);
+    if (a === 'refresh') return load();
+    if (!race) return;
+    if (a === 'setup') return setSetupOpen(true);
+    if (a === 'debrief') return setDebriefOpen(true);
+    const cars = race.cars;
+    if (cars.length === 0 || race.notices.some((n) => n.severity === 'blocking')) return;
+    const at = Math.max(0, cars.findIndex((c) => c.epicKey === selected));
+    if (a === 'next' || a === 'prev') {
+      setSelected(cars[(at + (a === 'next' ? 1 : cars.length - 1)) % cars.length]!.epicKey);
+    } else if (a === 'garage' && selected) {
+      openGarage(selected);
+    } else if (a === 'cut' && selected && hasReliableForecast(race.notices)) {
+      simulateCut(selected);
+    }
+  };
+  const anyDialog = setupOpen || debriefOpen || garageKey !== null || keysOpen;
+  useShortcuts(onShortcut, !anyDialog && !error);
   const onSetupSaved = useCallback(() => {
     // New dates change every forecast; the strategy panel remounts with the new race.
     setCutRequest(null);
@@ -103,7 +126,7 @@ export default function App() {
 
   return (
     <div className="wall">
-      <TopBar race={race} onOpenSetup={() => setSetupOpen(true)} onOpenDebrief={() => setDebriefOpen(true)} />
+      <TopBar race={race} onOpenSetup={() => setSetupOpen(true)} onOpenDebrief={() => setDebriefOpen(true)} onOpenKeys={() => setKeysOpen(true)} />
       {blocking ? (
         <EmptyGrid notice={blocking} onOpenSetup={() => setSetupOpen(true)} onRefresh={load} refreshing={loading} />
       ) : (
@@ -138,6 +161,7 @@ export default function App() {
       )}
       {setupOpen && <SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} />}
       {debriefOpen && <DebriefPanel race={race} onClose={closeDebrief} />}
+      {keysOpen && <ShortcutsHelp onClose={closeKeys} />}
       {garageCar && (
         <GarageDrawer
           car={garageCar}

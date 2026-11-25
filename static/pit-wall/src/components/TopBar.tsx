@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import type { RaceState } from '@domain/types';
 
 /** Brand, session clock and the two dialogs. The race numbers live in the hero strip below. */
-export function TopBar({ race, onOpenSetup, onOpenDebrief }: {
+export function TopBar({ race, onOpenSetup, onOpenDebrief, onOpenKeys }: {
   race: RaceState;
   onOpenSetup: () => void;
   onOpenDebrief: () => void;
+  onOpenKeys?: () => void;
 }) {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
@@ -28,6 +29,9 @@ export function TopBar({ race, onOpenSetup, onOpenDebrief }: {
         </span>
         <button type="button" className="ghost-btn" onClick={onOpenDebrief} aria-haspopup="dialog">Debrief</button>
         <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">Race setup</button>
+        {onOpenKeys && (
+          <button type="button" className="ghost-btn keys-btn" onClick={onOpenKeys} aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+        )}
         <span className={`badge ${live ? 'badge-live' : 'badge-mock'}`}>
           <span className="badge-dot" aria-hidden="true" />
           {live ? 'Live' : 'Mock data'}
