@@ -45,6 +45,8 @@ export interface CarTelemetry {
   blockers: number;
   oldestBlockerDays: number;
   addedSinceStart: number;
+  /** Times this epic's items were reopened. Optional: snapshots saved before it existed lack it. */
+  reopens?: number;
   state: 'green' | 'amber' | 'red';
 }
 

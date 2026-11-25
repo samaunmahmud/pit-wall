@@ -5,12 +5,14 @@ import type { CarTelemetry } from '@domain/types';
 import { useTweenList } from '../motion';
 import { Sparkline } from './Sparkline';
 
-export function TimingTower({ cars, trends, selected, onSelect }: {
+export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
   cars: CarTelemetry[];
   /** Absent while history loads or if it failed; the tower works without it. */
   trends?: RaceTrends;
   selected: string | null;
   onSelect: (key: string) => void;
+  /** Opens the epic's garage (double click, or Enter on the selected row). */
+  onOpen?: (key: string) => void;
 }) {
   // Arrow keys move along the tower and select as they go, like scrolling a timing screen.
   const onKeyDown = (e: KeyboardEvent<HTMLOListElement>) => {
@@ -40,7 +42,7 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
       <div className="tower-head" aria-hidden="true">
         <span className="pos-head">#</span><span>Epic</span><span className="num">Done</span><span className="num">Pace</span><span>Tyre</span><span>Temp</span>
       </div>
-      <ol className="tower-list" onKeyDown={onKeyDown} aria-label="Epics by race position. Arrow keys move between them.">
+      <ol className="tower-list" onKeyDown={onKeyDown} aria-label="Epics by race position. Arrow keys move between them; Enter on the selected epic opens its garage.">
         {cars.map((c, i) => {
           const isSel = selected === c.epicKey;
           return (
@@ -48,8 +50,9 @@ export function TimingTower({ cars, trends, selected, onSelect }: {
               <button
                 type="button"
                 className={`tower-row state-${c.state} ${isSel ? 'is-selected' : ''}`}
-                onClick={() => onSelect(c.epicKey)}
+                onClick={() => (isSel && onOpen ? onOpen(c.epicKey) : onSelect(c.epicKey))}
                 aria-pressed={isSel}
+                title={onOpen ? (isSel ? 'Open the garage' : 'Select; click again for the garage') : undefined}
               >
                 <span className="pos mono">{i + 1}</span>
                 <span className="epic">
@@ -151,7 +154,7 @@ function TrendArrow({ trend }: { trend?: CarTrend }) {
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-export function TelemetryTrace({ car, trend }: { car: CarTelemetry; trend?: CarTrend }) {
+export function TelemetryTrace({ car, trend, onOpenGarage }: { car: CarTelemetry; trend?: CarTrend; onOpenGarage?: (key: string) => void }) {
   const points = trend?.points ?? [];
   // Calendar days covered, not snapshot count: a skipped day still sits on the axis.
   const days = points.length > 1 ? daysBetween(points[0]!.date, points.at(-1)!.date) + 1 : 0;
@@ -161,7 +164,12 @@ export function TelemetryTrace({ car, trend }: { car: CarTelemetry; trend?: CarT
     <div className="trace" aria-live="polite">
       <div className="trace-head">
         <span className="trace-title"><span className="trace-key">{car.epicKey}</span> {car.name}</span>
-        <span className="trace-meta">{days ? `Last ${days} days` : 'Today'}</span>
+        <span className="trace-meta">
+          {days ? `Last ${days} days` : 'Today'}
+          {onOpenGarage && (
+            <button type="button" className="ghost-btn small" onClick={() => onOpenGarage(car.epicKey)}>Garage</button>
+          )}
+        </span>
       </div>
       {days === 0 ? (
         <p className="trace-empty">

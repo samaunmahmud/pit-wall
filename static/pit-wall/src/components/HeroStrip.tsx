@@ -24,6 +24,7 @@ export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, 
   radio: RadioCall[];
   cars: CarTelemetry[];
   now: string;
+  /** Opens the epic's garage. */
   onSelectEpic: (key: string) => void;
   /** Runs the strategy call with this epic boxed. */
   onSimulateCut?: (key: string) => void;
@@ -68,7 +69,7 @@ export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, 
                   <button type="button" className="primary-btn" onClick={() => onSimulateCut(call.epicKey!)}>Simulate the cut</button>
                 )}
                 <button type="button" className="ghost-btn" onClick={() => onSelectEpic(call.epicKey!)}>
-                  {call.epicKey} telemetry
+                  {call.epicKey} garage
                 </button>
               </div>
             )}

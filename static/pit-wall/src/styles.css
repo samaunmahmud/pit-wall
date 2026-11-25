@@ -614,6 +614,47 @@ b, strong { font-weight: 700; }
 @keyframes grow { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
+/* ---------- Garage (epic drawer) ---------- */
+.drawer-backdrop {
+  position: fixed; inset: 0; z-index: 10; display: flex; justify-content: flex-end;
+  background: rgba(3, 5, 8, 0.6); backdrop-filter: blur(3px);
+}
+.drawer {
+  width: min(460px, 100%); height: 100%; overflow: auto; border-radius: 0; border-width: 0 0 0 1px;
+  background: linear-gradient(180deg, var(--bg-3), var(--bg-2)); box-shadow: var(--shadow-2);
+  display: flex; flex-direction: column; gap: 12px; animation: slide-in 260ms var(--ease-out) both;
+}
+.drawer.state-red { border-left: 3px solid var(--alert); }
+.drawer.state-amber { border-left: 3px solid var(--warn); }
+.drawer.state-green { border-left: 3px solid var(--ok); }
+.garage-title { margin: 0; font: 700 var(--fs-xl)/1.2 var(--sans); color: var(--text); }
+.garage-summary { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--text); font-size: var(--fs-md); }
+.garage-h { margin: 6px 0 0; font: 650 var(--fs-xs)/1.2 var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+.garage-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg-1); gap: 2px; }
+.seg-done { background: var(--ok); } .seg-wip { background: var(--accent); } .seg-todo { background: var(--bg-4); }
+.garage-legend { display: flex; gap: 14px; margin-top: 6px; font: 500 11px var(--mono); color: var(--text-2); }
+.garage-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.garage-factors, .garage-calls { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.garage-factor { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: start; padding: 7px 8px; border-radius: var(--radius-sm); }
+.garage-factor.lvl-red { background: var(--alert-soft); } .garage-factor.lvl-amber { background: rgba(255, 176, 32, 0.08); }
+.garage-dot { font-size: 10px; line-height: 1.6; }
+.garage-factor-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.garage-factor-title { font-weight: 650; font-size: var(--fs-sm); color: var(--text); }
+.garage-factor-detail { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.4; }
+.garage-factor-value { font-weight: 700; font-size: var(--fs-md); }
+.garage-tyre { margin: 0; display: grid; gap: 6px; }
+.garage-tyre-row { display: grid; grid-template-columns: 150px 1fr 40px; gap: 10px; align-items: center; font-size: var(--fs-sm); color: var(--text-2); }
+.garage-tyre-row dd { margin: 0; text-align: right; color: var(--text); }
+.garage-tyre-bar { height: 6px; background: var(--bg-1); border-radius: 3px; overflow: hidden; }
+.garage-tyre-bar span { display: block; height: 100%; background: var(--warn); border-radius: 3px; }
+.garage-actions { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text); font-size: var(--fs-md); line-height: 1.45; }
+.garage-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.garage-calls li { display: flex; gap: 8px; align-items: baseline; font-size: var(--fs-sm); color: var(--text-2); line-height: 1.45; padding: 4px 0; }
+.garage-calls .tag { flex: none; }
+.garage-trace .trace { margin-top: 0; }
+.trace-meta .ghost-btn { margin-left: 8px; }
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 /* ---------- Narrow screens ---------- */
 @media (max-width: 1100px) {
   .hero { grid-template-columns: auto minmax(0, 1fr); }

@@ -29,6 +29,28 @@ export function gaugeLevel(value: number, limits: { watch: number; box: number }
   return value >= limits.box ? 'red' : value >= limits.watch ? 'amber' : 'green';
 }
 
+/** Where an epic's tyre wear comes from, in gauge points, before the 0..100 clamp. */
+export interface TyreWearParts {
+  blockers: number;
+  reopens: number;
+  scope: number;
+}
+
+/**
+ * The tyre wear formula, split by cause so the garage can show what is wearing
+ * the tyres: each blocker plus how long the oldest has sat (capped at two weeks),
+ * each reopen, and the share of the epic added after the race started.
+ */
+export function tyreWearParts(x: { blockers: number; oldestBlockerDays: number; reopens: number; churnShare: number }): TyreWearParts {
+  return {
+    blockers: x.blockers * 12 + Math.min(x.oldestBlockerDays, 14) * 3,
+    reopens: x.reopens * 6,
+    scope: x.churnShare * 60,
+  };
+}
+
+const sumParts = (p: TyreWearParts) => p.blockers + p.reopens + p.scope;
+
 /**
  * Turns raw Jira work items into per-epic "car" telemetry.
  *
@@ -62,9 +84,7 @@ export function computeCarTelemetry(
     const reopens = own.reduce((s, i) => s + i.reopenCount, 0);
     const addedSinceStart = own.filter((i) => new Date(i.created).getTime() > start).length;
     const churnShare = total === 0 ? 0 : addedSinceStart / total;
-    const tyreWear = clamp(
-      blocked.length * 12 + Math.min(oldestBlockerDays, 14) * 3 + reopens * 6 + churnShare * 60,
-    );
+    const tyreWear = clamp(sumParts(tyreWearParts({ blockers: blocked.length, oldestBlockerDays, reopens, churnShare })));
 
     // Engine temp: WIP vs people working the epic, plus concentration of open work.
     const open = own.filter((i) => i.statusCategory !== 'done');
@@ -96,6 +116,7 @@ export function computeCarTelemetry(
       blockers: blocked.length,
       oldestBlockerDays: Math.round(oldestBlockerDays * 10) / 10,
       addedSinceStart,
+      reopens,
       state,
     };
   });

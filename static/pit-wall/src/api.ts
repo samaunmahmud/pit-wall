@@ -122,3 +122,15 @@ export async function saveConfig(setup: RaceSetup): Promise<RaceConfig> {
   }
   return call<RaceConfig>('saveConfig', { config: setup });
 }
+
+/**
+ * Opens a site-relative Jira URL (starting with "/") in a new tab. Forge's router
+ * opens relative URLs without asking the user. Mock mode has no Jira to open, so
+ * this resolves false and the UI says so instead.
+ */
+export async function openInJira(path: string): Promise<boolean> {
+  if (!inForge || !path.startsWith('/')) return false;
+  const { router } = await import('@forge/bridge');
+  await router.open(path);
+  return true;
+}

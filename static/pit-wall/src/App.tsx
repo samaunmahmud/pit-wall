@@ -7,6 +7,7 @@ import type { RaceState, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
 import { DebriefPanel } from './components/DebriefPanel';
 import { FailureScreen } from './components/FailureScreen';
+import { GarageDrawer } from './components/GarageDrawer';
 import { HeroStrip } from './components/HeroStrip';
 import { LoadingWall } from './components/LoadingWall';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
@@ -26,6 +27,7 @@ export default function App() {
   const [cutRequest, setCutRequest] = useState<CutRequest | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [debriefOpen, setDebriefOpen] = useState(false);
+  const [garageKey, setGarageKey] = useState<string | null>(null);
   const [snapshots, setSnapshots] = useState<TelemetrySnapshot[] | null>(null);
 
   const load = useCallback(() => {
@@ -78,6 +80,12 @@ export default function App() {
 
   const closeSetup = useCallback(() => setSetupOpen(false), []);
   const closeDebrief = useCallback(() => setDebriefOpen(false), []);
+  const closeGarage = useCallback(() => setGarageKey(null), []);
+  const openGarage = useCallback((key: string) => {
+    setSelected(key);
+    setGarageKey(key);
+  }, []);
+  const simulateCut = useCallback((epicKey: string) => setCutRequest((r) => ({ epicKey, id: (r?.id ?? 0) + 1 })), []);
   const onSetupSaved = useCallback(() => {
     // New dates change every forecast; the strategy panel remounts with the new race.
     setCutRequest(null);
@@ -91,6 +99,7 @@ export default function App() {
   const blocking = race.notices.find((n) => n.severity === 'blocking');
   const reliable = hasReliableForecast(race.notices);
   const selectedCar = race.cars.find((c) => c.epicKey === selected);
+  const garageCar = race.cars.find((c) => c.epicKey === garageKey);
 
   return (
     <div className="wall">
@@ -105,14 +114,14 @@ export default function App() {
             radio={radio}
             cars={race.cars}
             now={race.generatedAt}
-            onSelectEpic={setSelected}
-            onSimulateCut={(epicKey) => setCutRequest((r) => ({ epicKey, id: (r?.id ?? 0) + 1 }))}
+            onSelectEpic={openGarage}
+            onSimulateCut={simulateCut}
           />
           <NoticeStrip notices={race.notices} />
           <main className="grid">
-            <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} />
+            <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} onOpen={openGarage} />
             <Track cars={race.cars} selected={selected} onSelect={setSelected}>
-              {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} />}
+              {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} onOpenGarage={openGarage} />}
             </Track>
             <RadioFeed calls={radioFeed(radio)} />
             <StrategyPanel
@@ -129,6 +138,17 @@ export default function App() {
       )}
       {setupOpen && <SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} />}
       {debriefOpen && <DebriefPanel race={race} onClose={closeDebrief} />}
+      {garageCar && (
+        <GarageDrawer
+          car={garageCar}
+          trend={trends?.[garageCar.epicKey]}
+          gain={race.cutGains.find((g) => g.epicKey === garageCar.epicKey)}
+          calls={radio.filter((c) => c.epicKey === garageCar.epicKey)}
+          canSimulate={reliable && !blocking}
+          onSimulateCut={simulateCut}
+          onClose={closeGarage}
+        />
+      )}
     </div>
   );
 }
