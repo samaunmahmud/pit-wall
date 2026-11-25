@@ -172,6 +172,17 @@ b, strong { font-weight: 700; }
   box-shadow: var(--shadow-2);
 }
 .hero-faint { border-color: var(--edge-strong); }
+/* The car behind the hero: line art in the hero's tone, faint, under everything. */
+.hero > * { position: relative; z-index: 1; }
+.hero > .hero-backdrop {
+  position: absolute; z-index: 0; pointer-events: none;
+  left: 8%; bottom: -4px; width: min(900px, 66%); height: auto;
+  color: var(--tone); opacity: 0.2;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 80%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 25%, #000 80%, transparent);
+}
+.hero-backdrop path[stroke-dasharray] { animation: speed 1.4s linear infinite; }
+@keyframes speed { to { stroke-dashoffset: 88; } }
 .hero-ok { --tone: var(--ok); --tone-soft: var(--ok-soft); }
 .hero-warn { --tone: var(--warn); --tone-soft: var(--warn-soft); }
 .hero-alert { --tone: var(--alert); --tone-soft: var(--alert-soft); }
@@ -327,7 +338,8 @@ b, strong { font-weight: 700; }
 .tower-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pos-head { text-align: center; }
 .pos { font-size: 15px; font-weight: 700; color: var(--text-2); text-align: center; }
-.epic { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.epic { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.epic-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .epic-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; font-size: 14px; }
 .epic-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; }
 .epic-key { color: var(--text-3); font-weight: 600; }
@@ -380,10 +392,8 @@ b, strong { font-weight: 700; }
 .car-green { --c: var(--ok); } .car-amber { --c: var(--warn); } .car-red { --c: var(--alert); }
 .car-trail { stroke: var(--c); stroke-width: calc(3px * var(--car-k, 1)); stroke-linecap: round; }
 .car-leader { stroke: var(--c); stroke-width: 1; opacity: 0.45; }
-.car-glow { fill: var(--c); opacity: 0.55; }
+.car-glow { fill: var(--c); opacity: 0.3; }
 .car-red .car-glow { animation: breathe 2.4s ease-in-out infinite; }
-.car-dot { fill: var(--c); stroke: var(--bg-0); stroke-width: 1.5; }
-.car-core { fill: #fff; opacity: 0.85; }
 .car-halo { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 .chip-plate { fill: #1a222c; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; transition: fill 120ms; }
 .chip-edge { fill: var(--c); }
@@ -391,7 +401,7 @@ b, strong { font-weight: 700; }
 .car:hover .chip-plate { fill: #232d39; }
 .car.is-selected .chip-plate { fill: #0f3343; stroke: var(--accent); }
 .car:focus-visible .chip-plate { stroke: var(--accent); stroke-width: 2; }
-.car:focus-visible .car-dot { stroke: var(--accent); stroke-width: 2.5; }
+.car:focus-visible .topcar-body { stroke: var(--accent); stroke-width: 1.2; }
 
 /* ---------- Telemetry trace (selected car, under the circuit) ---------- */
 .trace { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--edge); }
@@ -627,6 +637,7 @@ b, strong { font-weight: 700; }
 .drawer.state-red { border-left: 3px solid var(--alert); }
 .drawer.state-amber { border-left: 3px solid var(--warn); }
 .drawer.state-green { border-left: 3px solid var(--ok); }
+.garage-head { display: flex; align-items: center; gap: 12px; }
 .garage-title { margin: 0; font: 700 var(--fs-xl)/1.2 var(--sans); color: var(--text); }
 .garage-summary { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--text); font-size: var(--fs-md); }
 .garage-h { margin: 6px 0 0; font: 650 var(--fs-xs)/1.2 var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
@@ -668,6 +679,17 @@ kbd {
 .keys-btn { width: 30px; padding-left: 0; padding-right: 0; font-family: var(--mono); }
 @media (max-width: 720px) { .keys-btn { display: none; } }
 
+/* ---------- Race cars (generic, no livery) ---------- */
+.topcar-body { fill: var(--c, var(--accent)); stroke: rgba(0, 0, 0, 0.55); stroke-width: 0.5; }
+.topcar-tyre { fill: #07090c; stroke: rgba(255, 255, 255, 0.28); stroke-width: 0.5; }
+.topcar-arm { stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.6; fill: none; }
+.topcar-cockpit { fill: #05070a; }
+.topcar-halo { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 0.7; stroke-linecap: round; }
+.car-avatar { flex: none; display: block; }
+.car-avatar-bg { fill: rgba(255, 255, 255, 0.04); stroke: var(--edge-strong); stroke-width: 1; }
+.car-avatar.car-red .car-avatar-bg { fill: var(--alert-soft); stroke: rgba(255, 77, 79, 0.35); }
+.car-avatar.car-amber .car-avatar-bg { fill: rgba(255, 176, 32, 0.1); stroke: rgba(255, 176, 32, 0.3); }
+
 /* ---------- Narrow screens ---------- */
 @media (max-width: 1100px) {
   .hero { grid-template-columns: auto minmax(0, 1fr); }
@@ -690,6 +712,8 @@ kbd {
   .panel { padding: 12px; }
   .tower-head, .tower-row { grid-template-columns: 16px minmax(0, 1fr) 38px 44px 40px 40px; gap: 6px; }
   .tower-row { padding: 6px 6px 6px 10px; }
+  .epic .car-avatar { display: none; }
+  .hero > .hero-backdrop { right: -10%; width: 110%; opacity: 0.08; }
   .tower-head { padding: 0 6px 6px 10px; }
   .epic-name { font-size: 13px; }
   .gauge-tick { display: none; }

@@ -3,6 +3,7 @@ import { buildGarage } from '@domain/garage';
 import type { CarTelemetry, CutGain, RadioCall } from '@domain/types';
 import type { CarTrend } from '@domain/trends';
 import { inForge, openInJira } from '../api';
+import { CarAvatar } from './RaceCar';
 import { TelemetryTrace } from './TimingTower';
 import { useDialog } from './useDialog';
 
@@ -43,9 +44,12 @@ export function GarageDrawer({ car, trend, gain, calls, canSimulate, onSimulateC
           <span className="micro">Garage</span>
           <button type="button" className="ghost-btn small" onClick={onClose} aria-label="Close garage">ESC</button>
         </div>
-        <h2 id="garage-title" className="garage-title">
-          <span className="trace-key">{car.epicKey}</span> {car.name}
-        </h2>
+        <div className="garage-head">
+          <CarAvatar state={car.state} size={48} />
+          <h2 id="garage-title" className="garage-title">
+            <span className="trace-key">{car.epicKey}</span> {car.name}
+          </h2>
+        </div>
         <p className="garage-summary">
           <span className={`tag tag-${TONE[car.state]}`}>{STATE_WORD[car.state]}</span>
           <span>{g.summary}</span>

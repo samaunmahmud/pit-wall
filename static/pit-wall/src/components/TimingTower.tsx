@@ -3,6 +3,7 @@ import { gaugeLevel, TELEMETRY_LIMITS } from '@domain/telemetry';
 import { describeTyreTrend, type CarTrend, type RaceTrends } from '@domain/trends';
 import type { CarTelemetry } from '@domain/types';
 import { useTweenList } from '../motion';
+import { CarAvatar } from './RaceCar';
 import { Sparkline } from './Sparkline';
 
 export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
@@ -56,10 +57,13 @@ export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
               >
                 <span className="pos mono">{i + 1}</span>
                 <span className="epic">
-                  <span className="epic-name">{c.name}</span>
-                  <span className="epic-meta">
-                    <span className="epic-key">{c.epicKey}</span>
-                    <span className={`tag tag-sm tag-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
+                  <CarAvatar state={c.state} size={30} />
+                  <span className="epic-text">
+                    <span className="epic-name">{c.name}</span>
+                    <span className="epic-meta">
+                      <span className="epic-key">{c.epicKey}</span>
+                      <span className={`tag tag-sm tag-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
+                    </span>
                   </span>
                 </span>
                 <span className="num mono done-cell">

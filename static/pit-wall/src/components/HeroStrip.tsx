@@ -3,6 +3,7 @@ import { finishOdds, finishWindow, mostUrgentCall, oddsWords, raceHeadline, shor
 import type { DeliveryStatus } from '@domain/stakeholderUpdate';
 import type { CarTelemetry, DatedForecast, RadioCall } from '@domain/types';
 import { TickNumber } from '../motion';
+import { BackdropCar } from './RaceCar';
 import { useSize } from '../useSize';
 
 const STATUS: Record<DeliveryStatus, { word: string; tone: string }> = {
@@ -37,6 +38,7 @@ export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, 
 
   return (
     <section className={`hero hero-${s.tone}`} aria-labelledby="hero-verdict">
+      <BackdropCar className="hero-backdrop" />
       <div className="hero-odds">
         <span className="micro">{target ? `Chance of making ${shortDate(target, now)}` : 'On-time chance'}</span>
         <span className={`hero-pct tone-${s.tone}`}>

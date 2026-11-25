@@ -3,6 +3,7 @@ import { CIRCUIT, CIRCUIT_VIEW } from '@domain/circuit';
 import { CHIP_LABEL, LANE_OFFSET, layoutTrack, type CarSlot, type LabelStyle } from '@domain/trackLayout';
 import type { CarTelemetry } from '@domain/types';
 import { useTweenList } from '../motion';
+import { TopCar } from './RaceCar';
 import { useSize } from '../useSize';
 
 const W = CIRCUIT_VIEW.width;
@@ -39,6 +40,13 @@ function clampIntoView(slot: CarSlot): CarSlot {
     labelX: Math.min(W - hw, Math.max(hw, slot.labelX)),
     labelY: Math.min(H - hh, Math.max(hh, slot.labelY)),
   };
+}
+
+/** Direction of travel at lap fraction t, in degrees for an SVG rotate(). */
+function headingAt(t: number): number {
+  const a = CIRCUIT.pointAt(Math.max(0, t - 0.003));
+  const b = CIRCUIT.pointAt(Math.min(1, t + 0.003));
+  return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 }
 
 /** Point at lap fraction t, pushed sideways into a grid lane. */
@@ -183,9 +191,10 @@ function Car({ slot, car: c, selected, onSelect, k }: {
       ))}
       <line x1={fmt(slot.x)} y1={fmt(slot.y)} x2={fmt(slot.labelX)} y2={fmt(slot.labelY)} className="car-leader" />
       <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={11 * k} className="car-glow" filter="url(#glow)" />
-      {selected && <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={14 * k} className="car-halo" />}
-      <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={7 * k} className="car-dot" />
-      <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={2.5 * k} className="car-core" />
+      {selected && <circle cx={fmt(slot.x)} cy={fmt(slot.y)} r={15 * k} className="car-halo" />}
+      <g transform={`translate(${fmt(slot.x)} ${fmt(slot.y)}) rotate(${fmt(headingAt(slot.t))}) scale(${fmt(0.85 * k)})`}>
+        <TopCar />
+      </g>
       {/* Number-plate chip with a status edge. */}
       <rect x={fmt(x0)} y={fmt(y0)} width={fmt(slot.labelW)} height={slot.labelH} rx={4 * k} className="chip-plate" />
       <rect x={fmt(x0)} y={fmt(y0)} width={4 * k} height={slot.labelH} rx={2 * k} className="chip-edge" />
