@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { tyreTrendRadioCalls } from '@domain/radio';
 import { mostUrgentCall, radioFeed } from '@domain/raceStatus';
 import { hasReliableForecast } from '@domain/readiness';
+import { replayFrames } from '@domain/replay';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
@@ -13,6 +14,7 @@ import { LoadingWall } from './components/LoadingWall';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
 import { QualifyingPanel } from './components/QualifyingPanel';
 import { RadioFeed } from './components/RadioFeed';
+import { ReplayBar } from './components/ReplayBar';
 import { SettingsPanel } from './components/SettingsPanel';
 import { ShortcutsHelp, useShortcuts, type ShortcutAction } from './components/Shortcuts';
 import { StrategyPanel, type CutRequest } from './components/StrategyPanel';
@@ -30,6 +32,8 @@ export default function App() {
   const [debriefOpen, setDebriefOpen] = useState(false);
   const [garageKey, setGarageKey] = useState<string | null>(null);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [replayAt, setReplayAt] = useState<number | null>(null);
+  const [replaying, setReplaying] = useState(false);
   const [snapshots, setSnapshots] = useState<TelemetrySnapshot[] | null>(null);
 
   const load = useCallback(() => {
@@ -67,6 +71,20 @@ export default function App() {
     [race, snapshots],
   );
 
+  const frames = useMemo(
+    () => (race && snapshots ? replayFrames(snapshots, race.cars, new Date(race.generatedAt), race.plan) : []),
+    [race, snapshots],
+  );
+  // A fresh race (refresh, new setup) starts live again.
+  useEffect(() => {
+    setReplayAt(null);
+    setReplaying(false);
+  }, [race]);
+  const exitReplay = useCallback(() => {
+    setReplaying(false);
+    setReplayAt(null);
+  }, []);
+
   // Trend calls arrive with the history, after the live calls they follow.
   const radio = useMemo(
     () => (race && trends ? [...race.radio, ...tyreTrendRadioCalls(race.cars, trends, new Date(race.generatedAt))] : race?.radio ?? []),
@@ -96,6 +114,11 @@ export default function App() {
     if (!race) return;
     if (a === 'setup') return setSetupOpen(true);
     if (a === 'debrief') return setDebriefOpen(true);
+    if (a === 'replay') {
+      if (frames.length < 2) return;
+      if (replayAt === null || replayAt >= frames.length - 1) setReplayAt(0);
+      return setReplaying((p) => (replayAt === null ? true : !p));
+    }
     const cars = race.cars;
     if (cars.length === 0 || race.notices.some((n) => n.severity === 'blocking')) return;
     const at = Math.max(0, cars.findIndex((c) => c.epicKey === selected));
@@ -123,6 +146,7 @@ export default function App() {
   const reliable = hasReliableForecast(race.notices);
   const selectedCar = race.cars.find((c) => c.epicKey === selected);
   const garageCar = race.cars.find((c) => c.epicKey === garageKey);
+  const frame = replayAt !== null ? frames[Math.min(replayAt, frames.length - 1)] : undefined;
 
   return (
     <div className="wall">
@@ -143,7 +167,30 @@ export default function App() {
           <NoticeStrip notices={race.notices} />
           <main className="grid">
             <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} onOpen={openGarage} />
-            <Track cars={race.cars} selected={selected} onSelect={setSelected} plan={race.plan?.elapsed}>
+            <Track
+              cars={frame ? frame.cars : race.cars}
+              selected={selected}
+              onSelect={setSelected}
+              plan={frame ? frame.elapsed : race.plan?.elapsed}
+              replayDate={frame && !frame.live ? frame.date : undefined}
+              actions={
+                frames.length > 1 && replayAt === null ? (
+                  <button
+                    type="button"
+                    className="ghost-btn small"
+                    onClick={() => {
+                      setReplayAt(0);
+                      setReplaying(true);
+                    }}
+                  >
+                    ▶ Replay {frames.length - 1} days
+                  </button>
+                ) : undefined
+              }
+            >
+              {frame && replayAt !== null && (
+                <ReplayBar frames={frames} index={replayAt} playing={replaying} onIndex={setReplayAt} onPlaying={setReplaying} onExit={exitReplay} />
+              )}
               {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} onOpenGarage={openGarage} />}
             </Track>
             <RadioFeed calls={radioFeed(radio)} />

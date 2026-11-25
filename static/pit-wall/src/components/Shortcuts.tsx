@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useDialog } from './useDialog';
 
-export type ShortcutAction = 'help' | 'next' | 'prev' | 'garage' | 'cut' | 'setup' | 'debrief' | 'refresh';
+export type ShortcutAction = 'replay' | 'help' | 'next' | 'prev' | 'garage' | 'cut' | 'setup' | 'debrief' | 'refresh';
 
 /** One list drives both the key handling and the help sheet, so they can't drift apart. */
 export const SHORTCUTS: { keys: string[]; label: string; action: ShortcutAction }[] = [
@@ -9,6 +9,7 @@ export const SHORTCUTS: { keys: string[]; label: string; action: ShortcutAction 
   { keys: ['k', 'ArrowUp'], label: 'Previous epic', action: 'prev' },
   { keys: ['g'], label: 'Open the selected epic’s garage', action: 'garage' },
   { keys: ['c'], label: 'Simulate cutting the selected epic', action: 'cut' },
+  { keys: ['p'], label: 'Play or pause the race replay', action: 'replay' },
   { keys: ['d'], label: 'Debrief', action: 'debrief' },
   { keys: ['s'], label: 'Race setup', action: 'setup' },
   { keys: ['r'], label: 'Refresh the race', action: 'refresh' },

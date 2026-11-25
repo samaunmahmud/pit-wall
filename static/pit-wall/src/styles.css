@@ -690,6 +690,15 @@ kbd {
 .car-avatar.car-red .car-avatar-bg { fill: var(--alert-soft); stroke: rgba(255, 77, 79, 0.35); }
 .car-avatar.car-amber .car-avatar-bg { fill: rgba(255, 176, 32, 0.1); stroke: rgba(255, 176, 32, 0.3); }
 
+/* Race replay */
+.replay { display: flex; align-items: center; gap: 10px; padding: 8px 0 10px; border-top: 1px solid var(--edge); margin-top: auto; }
+.replay-play { width: 32px; padding-left: 0; padding-right: 0; }
+.replay-range { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.replay-date { min-width: 92px; font-size: var(--fs-sm); color: var(--accent); text-align: right; }
+.replay-date.is-live { color: var(--ok); }
+.replay + .trace { margin-top: 0; }
+.replay-tag { margin-left: 4px; }
+
 /* Ghost car: the plan line, an outline with no state colour. */
 .ghost { pointer-events: none; }
 .topcar-ghost .topcar-body { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.6; stroke-dasharray: 1.2 1; }

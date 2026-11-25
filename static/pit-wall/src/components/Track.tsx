@@ -55,8 +55,12 @@ function lanePoint(t: number, lane: number) {
   return { x: p.x + p.nx * LANE_OFFSET * lane, y: p.y + p.ny * LANE_OFFSET * lane };
 }
 
-export function Track({ cars, selected, onSelect, plan, children }: {
+export function Track({ cars, selected, onSelect, plan, replayDate, actions, children }: {
   cars: CarTelemetry[];
+  /** Set while replaying a past day: shown in the header so nobody mistakes it for live. */
+  replayDate?: string;
+  /** Header buttons (the replay toggle). */
+  actions?: ReactNode;
   /** Share of the race gone: where the ghost (plan) car sits. */
   plan?: number;
   selected: string | null;
@@ -100,11 +104,13 @@ export function Track({ cars, selected, onSelect, plan, children }: {
     <section className="panel panel-live track" aria-labelledby="track-title">
       <div className="panel-head">
         <h2 id="track-title" className="panel-title">Circuit</h2>
+        {replayDate && <span className="tag tag-accent replay-tag" title={`Showing ${replayDate}`}>Replay</span>}
         <span className="panel-meta track-summary">
           <span className="sum sum-red"><i aria-hidden="true" />{counts.red} box</span>
           <span className="sum sum-amber"><i aria-hidden="true" />{counts.amber} watch</span>
           <span className="sum sum-green"><i aria-hidden="true" />{counts.green} on track</span>
         </span>
+        {actions}
       </div>
       <div ref={box} className="track-canvas">
       <svg
