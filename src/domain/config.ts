@@ -37,11 +37,40 @@ export function isIsoDate(value: unknown): value is string {
 
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-/** Used until a project has a saved setup: a 10-week race, 4 weeks in. */
+/** An automatic race start never goes back further than this, however old the project. */
+export const AUTO_RACE_START_MAX_WEEKS = 12;
+
+/**
+ * The automatic race start: the day of the project's first issue, but never more
+ * than AUTO_RACE_START_MAX_WEEKS ago, so a years-old project doesn't start its race
+ * years ago. Today when the project has no dated issues yet.
+ */
+export function autoRaceStart(createdDates: string[], now: Date = new Date()): string {
+  let first = Number.POSITIVE_INFINITY;
+  for (const iso of createdDates) {
+    const t = Date.parse(iso);
+    if (Number.isFinite(t) && t < first) first = t;
+  }
+  const earliest = now.getTime() - AUTO_RACE_START_MAX_WEEKS * 7 * DAY_MS;
+  if (!Number.isFinite(first)) return isoDay(now.getTime());
+  return isoDay(Math.min(now.getTime(), Math.max(first, earliest)));
+}
+
+/** The config with an automatic race start filled in from the project's issues; manual starts are kept. */
+export function resolveRaceStart(config: RaceConfig, createdDates: string[], now: Date = new Date()): RaceConfig {
+  return config.raceStartAuto ? { ...config, raceStart: autoRaceStart(createdDates, now) } : config;
+}
+
+/**
+ * Used until a project has a saved setup: an automatic race start (filled in
+ * from the issues on load; the date here is only a placeholder) and a target six
+ * weeks out.
+ */
 export function defaultRaceConfig(projectKey: string, now: Date = new Date()): RaceConfig {
   return {
     projectKey,
     raceStart: isoDay(now.getTime() - 28 * DAY_MS),
+    raceStartAuto: true,
     targetDate: isoDay(now.getTime() + 42 * DAY_MS),
     throughputWeeks: 12,
     blockedStatuses: [...DEFAULT_BLOCKED_RULES.statuses],
@@ -65,6 +94,8 @@ export function normalizeRaceConfig(stored: unknown, projectKey: string, now: Da
   return {
     projectKey,
     raceStart: isIsoDate(s.raceStart) ? s.raceStart : base.raceStart,
+    // A setup saved before auto starts existed has a date someone chose: keep it manual.
+    raceStartAuto: typeof s.raceStartAuto === 'boolean' ? s.raceStartAuto : !isIsoDate(s.raceStart),
     targetDate: isIsoDate(s.targetDate) ? s.targetDate : base.targetDate,
     throughputWeeks: typeof s.throughputWeeks === 'number' ? s.throughputWeeks : base.throughputWeeks,
     blockedStatuses: Array.isArray(s.blockedStatuses) ? cleanTerms(s.blockedStatuses) : base.blockedStatuses,
@@ -113,6 +144,7 @@ export function mergeRaceConfig(base: RaceConfig, patch: unknown): RaceConfig {
   return {
     projectKey: base.projectKey,
     raceStart: typeof p.raceStart === 'string' ? p.raceStart : base.raceStart,
+    raceStartAuto: typeof p.raceStartAuto === 'boolean' ? p.raceStartAuto : base.raceStartAuto,
     targetDate: typeof p.targetDate === 'string' ? p.targetDate : base.targetDate,
     throughputWeeks: p.throughputWeeks === undefined ? base.throughputWeeks : Number(p.throughputWeeks),
     blockedStatuses: Array.isArray(p.blockedStatuses) ? cleanTerms(p.blockedStatuses) : base.blockedStatuses,

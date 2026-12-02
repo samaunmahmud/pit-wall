@@ -19,7 +19,7 @@ vi.mock('@forge/api', () => ({
     strings.reduce((out, s, i) => out + s + (i < values.length ? String(values[i]) : ''), ''),
 }));
 
-const { fetchNextSprint, moveIssueToSprint, JiraRequestError } = await import('../src/jira/client');
+const { fetchFirstCreated, fetchNextSprint, moveIssueToSprint, JiraRequestError } = await import('../src/jira/client');
 
 beforeEach(() => {
   responses.clear();
@@ -60,5 +60,19 @@ describe('moveIssueToSprint', () => {
       method: 'POST',
       body: JSON.stringify({ issues: ['PIT-4'] }),
     }));
+  });
+});
+
+describe('fetchFirstCreated', () => {
+  it('asks for one issue, oldest first, and returns its created date', async () => {
+    responses.set('/rest/api/3/search/jql', { status: 200, body: { issues: [{ fields: { created: '2026-11-09T21:07:47.724+0000' } }] } });
+    expect(await fetchFirstCreated('PIT')).toBe('2026-11-09T21:07:47.724+0000');
+    const body = JSON.parse(String((requestJira.mock.calls[0]?.[1] as { body: string }).body));
+    expect(body).toMatchObject({ jql: 'project = "PIT" ORDER BY created ASC', maxResults: 1, fields: ['created'] });
+  });
+
+  it('is null for an empty project', async () => {
+    responses.set('/rest/api/3/search/jql', { status: 200, body: { issues: [] } });
+    expect(await fetchFirstCreated('PIT')).toBeNull();
   });
 });

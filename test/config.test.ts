@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { defaultRaceConfig, hasErrors, isIsoDate, mergeRaceConfig, normalizeRaceConfig, validateRaceConfig } from '../src/domain/config';
+import {
+  AUTO_RACE_START_MAX_WEEKS,
+  autoRaceStart,
+  resolveRaceStart,
+  defaultRaceConfig,
+  hasErrors, isIsoDate, mergeRaceConfig, normalizeRaceConfig, validateRaceConfig } from '../src/domain/config';
 import { buildMockRace, mockRaceConfig } from '../src/domain/mockRace';
 import type { RaceConfig } from '../src/domain/types';
 
@@ -7,6 +12,7 @@ const now = new Date('2026-11-08T12:00:00Z');
 const valid: RaceConfig = {
   projectKey: 'PIT',
   raceStart: '2026-10-01',
+  raceStartAuto: false,
   targetDate: '2026-12-20',
   throughputWeeks: 12,
   blockedStatuses: ['Blocked'],
@@ -26,11 +32,12 @@ describe('isIsoDate', () => {
 });
 
 describe('defaultRaceConfig', () => {
-  it('is a valid 10-week race, 4 weeks in', () => {
+  it('is valid, with an automatic start (placeholder date) and a target six weeks out', () => {
     const c = defaultRaceConfig('PIT', now);
     expect(c).toEqual({
       projectKey: 'PIT',
       raceStart: '2026-10-11',
+      raceStartAuto: true,
       targetDate: '2026-12-20',
       throughputWeeks: 12,
       blockedStatuses: ['Blocked'],
@@ -156,5 +163,46 @@ describe('qualifying commitment in the race setup', () => {
 
   it('ignores a stored commitment of the wrong type', () => {
     expect(normalizeRaceConfig({ ...valid, commitmentItems: 'lots' }, 'PIT', now).commitmentItems).toBeNull();
+  });
+});
+
+describe('automatic race start', () => {
+  const today = new Date('2026-12-02T16:00:00Z');
+
+  it('starts on the day of the first issue for a young project (live PIT)', () => {
+    expect(autoRaceStart(['2026-11-10T09:00:00Z', '2026-11-09T21:07:47.724+0000'], today)).toBe('2026-11-09');
+  });
+
+  it('never starts more than 12 weeks ago, however old the project', () => {
+    expect(AUTO_RACE_START_MAX_WEEKS).toBe(12);
+    expect(autoRaceStart(['2021-03-01T00:00:00Z'], today)).toBe('2026-09-09');
+  });
+
+  it('starts today when there are no dated issues', () => {
+    expect(autoRaceStart([], today)).toBe('2026-12-02');
+    expect(autoRaceStart(['garbage'], today)).toBe('2026-12-02');
+  });
+
+  it('is the default for a project with no saved setup', () => {
+    expect(defaultRaceConfig('PIT', today).raceStartAuto).toBe(true);
+    expect(normalizeRaceConfig(undefined, 'PIT', today).raceStartAuto).toBe(true);
+  });
+
+  it('keeps setups saved before auto starts existed manual, since someone chose that date', () => {
+    const old = { ...valid } as Record<string, unknown>;
+    delete old.raceStartAuto;
+    expect(normalizeRaceConfig(old, 'PIT', today)).toMatchObject({ raceStart: '2026-10-01', raceStartAuto: false });
+  });
+
+  it('fills in the start only when auto', () => {
+    const created = ['2026-11-09T21:07:00Z'];
+    expect(resolveRaceStart({ ...valid, raceStartAuto: true }, created, today).raceStart).toBe('2026-11-09');
+    expect(resolveRaceStart(valid, created, today).raceStart).toBe('2026-10-01');
+  });
+
+  it('lets a save switch between auto and a chosen date', () => {
+    expect(mergeRaceConfig({ ...valid, raceStartAuto: true }, { raceStart: '2026-11-12', raceStartAuto: false }))
+      .toMatchObject({ raceStart: '2026-11-12', raceStartAuto: false });
+    expect(mergeRaceConfig(valid, { raceStartAuto: 'yes' }).raceStartAuto).toBe(false);
   });
 });

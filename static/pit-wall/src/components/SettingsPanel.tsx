@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
+  AUTO_RACE_START_MAX_WEEKS,
   COMMITMENT_DAYS_MAX,
   COMMITMENT_DAYS_MIN,
   COMMITMENT_ITEMS_MAX,
@@ -10,6 +11,7 @@ import {
   validateRaceConfig,
 } from '@domain/config';
 import { formatTerms, parseTerms } from '@domain/blocked';
+import { shortDate } from '@domain/raceStatus';
 import type { RaceConfig } from '@domain/types';
 import { FAILURE_COPY } from '@domain/failure';
 import { asPitWallError, fetchConfig, saveConfig } from '../api';
@@ -33,6 +35,9 @@ export function SettingsPanel({ onClose, onSaved }: {
   // Raw text of the comma lists, so a half-typed "On hold, " isn't tidied away mid-keystroke.
   const [terms, setTerms] = useState({ statuses: '', labels: '' });
   const firstField = useRef<HTMLInputElement>(null);
+  const firstButton = useRef<HTMLButtonElement>(null);
+  // The worked-out start, known once the server has resolved it; a manual start switched to auto shows it after saving.
+  const [autoDate, setAutoDate] = useState<string | null>(null);
   const dialog = useDialog<HTMLElement>(onClose, busy);
   const loaded = draft !== null;
 
@@ -40,13 +45,14 @@ export function SettingsPanel({ onClose, onSaved }: {
     fetchConfig()
       .then((c) => {
         setDraft(c);
+        if (c.raceStartAuto) setAutoDate(c.raceStart);
         setTerms({ statuses: formatTerms(c.blockedStatuses), labels: formatTerms(c.blockedLabels) });
       })
       .catch((e) => setLoadError(message(e)));
   }, []);
 
   useEffect(() => {
-    if (loaded) firstField.current?.focus();
+    if (loaded) (firstField.current ?? firstButton.current)?.focus();
   }, [loaded]);
 
   const errors = draft ? validateRaceConfig(draft) : {};
@@ -86,21 +92,47 @@ export function SettingsPanel({ onClose, onSaved }: {
         {draft && (
           <form className="setup-form" onSubmit={submit} noValidate>
             <Field
-              label="Lights out"
-              hint="When this release started. Work created after this counts as scope added mid-race."
-              error={errors.raceStart}
+              label="Race started"
+              hint={
+                draft.raceStartAuto
+                  ? `Worked out from the project's first issue, never more than ${AUTO_RACE_START_MAX_WEEKS} weeks back. Work created after this day counts as scope added mid-race.`
+                  : 'When this release started. Work created after this day counts as scope added mid-race.'
+              }
+              error={draft.raceStartAuto ? undefined : errors.raceStart}
             >
-              {(id, describedBy) => (
-                <input
-                  ref={firstField}
-                  id={id}
-                  type="date"
-                  value={draft.raceStart}
-                  onChange={(e) => update({ raceStart: e.target.value })}
-                  aria-describedby={describedBy}
-                  aria-invalid={!!errors.raceStart}
-                />
-              )}
+              {(id, describedBy) =>
+                draft.raceStartAuto ? (
+                  <div className="field-auto">
+                    <output id={id} aria-describedby={describedBy} className="field-auto-value">
+                      {autoDate ? <span className="mono">{shortDate(autoDate)}</span> : <span>The first issue's day</span>}
+                      <span className="tag tag-sm">auto</span>
+                    </output>
+                    <button
+                      ref={firstButton}
+                      type="button"
+                      className="ghost-btn small"
+                      onClick={() => update({ raceStartAuto: false })}
+                    >
+                      Pick a date
+                    </button>
+                  </div>
+                ) : (
+                  <div className="field-auto">
+                    <input
+                      ref={firstField}
+                      id={id}
+                      type="date"
+                      value={draft.raceStart}
+                      onChange={(e) => update({ raceStart: e.target.value })}
+                      aria-describedby={describedBy}
+                      aria-invalid={!!errors.raceStart}
+                    />
+                    <button type="button" className="ghost-btn small" onClick={() => update({ raceStartAuto: true })}>
+                      Use auto
+                    </button>
+                  </div>
+                )
+              }
             </Field>
 
             <Field label="Target finish" hint="The release date you're racing to." error={errors.targetDate}>
@@ -224,7 +256,10 @@ export function SettingsPanel({ onClose, onSaved }: {
               </Field>
             </div>
 
-            <RaceSummary config={draft} valid={!errors.raceStart && !errors.targetDate} />
+            <RaceSummary
+              config={draft.raceStartAuto && autoDate ? { ...draft, raceStart: autoDate } : draft}
+              valid={!errors.raceStart && !errors.targetDate && !(draft.raceStartAuto && !autoDate)}
+            />
 
             {saveError && <p className="form-error" role="alert">{saveError}</p>}
 

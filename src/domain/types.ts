@@ -143,6 +143,11 @@ export interface RacePlan {
 export interface RaceConfig {
   projectKey: string;
   raceStart: string; // YYYY-MM-DD
+  /**
+   * True until someone picks a start date: the start is then worked out from the
+   * project on every load (domain/config autoRaceStart), so it is never stale.
+   */
+  raceStartAuto: boolean;
   targetDate: string; // YYYY-MM-DD
   /** How many recent weeks of throughput feed the forecast. */
   throughputWeeks: number;

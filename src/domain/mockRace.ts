@@ -136,6 +136,8 @@ export function mockRaceConfig(now = new Date()): RaceConfig {
   return {
     ...defaultRaceConfig('PIT', now),
     raceStart: raceStart.slice(0, 10),
+    // The mock tells a story around a chosen start; "Use auto" in race setup shows the other mode.
+    raceStartAuto: false,
     targetDate: targetDate.slice(0, 10),
     throughputWeeks: 12,
     // Only used when there's no sprint (`?scenario=no_sprint`), to show the fallback.

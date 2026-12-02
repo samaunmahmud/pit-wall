@@ -1,7 +1,8 @@
-import { hasErrors, mergeRaceConfig, validateRaceConfig } from '@domain/config';
+import { hasErrors, mergeRaceConfig, resolveRaceStart, validateRaceConfig } from '@domain/config';
 import { isFailureCode, type FailureCode, type Result } from '@domain/failure';
 import {
   MOCK_DATA_SCENARIOS,
+  buildMockData,
   buildMockRace,
   buildMockSnapshots,
   mockRaceConfig,
@@ -115,7 +116,9 @@ export async function fetchConfig(): Promise<RaceConfig> {
 /** Saving also registers the project for the daily telemetry snapshot. */
 export async function saveConfig(setup: RaceSetup): Promise<RaceConfig> {
   if (!inForge) {
-    const next = mergeRaceConfig(currentMockConfig(), setup);
+    const now = new Date();
+    const merged = mergeRaceConfig(currentMockConfig(), setup);
+    const next = resolveRaceStart(merged, buildMockData(now).items.map((i) => i.created), now);
     const errors = validateRaceConfig(next);
     if (hasErrors(errors)) throw new PitWallError('invalid_input', Object.values(errors).join(' '));
     return (mockConfig = next);

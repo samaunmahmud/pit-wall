@@ -1,4 +1,5 @@
 import { throughputWindowWeeks, weeklyScopeGrowth, weeklyThroughputFrom } from './domain/forecast';
+import { resolveRaceStart } from './domain/config';
 import { assembleRaceState } from './domain/race';
 import { simulateStrategy } from './domain/strategy';
 import { riskScore } from './domain/telemetry';
@@ -19,12 +20,13 @@ function scopeGrowth(items: WorkItem[], raceStart: string, windowWeeks: number, 
 
 export async function loadRace(projectKey: string, as: Requester = 'user') {
   // The blocked rules live in the config, so it loads before the issues are mapped.
-  const config = await getRaceConfig(projectKey);
+  const stored = await getRaceConfig(projectKey);
   const [epics, items] = await Promise.all([
     fetchEpics(projectKey, as),
-    fetchWorkItems(projectKey, as, { statuses: config.blockedStatuses, labels: config.blockedLabels }),
+    fetchWorkItems(projectKey, as, { statuses: stored.blockedStatuses, labels: stored.blockedLabels }),
   ]);
   const now = new Date();
+  const config = resolveRaceStart(stored, items.map((i) => i.created), now);
   const throughput = weeklyThroughputFrom(
     items.filter((i) => i.resolved).map((i) => i.resolved!),
     throughputWindowWeeks(items.map((i) => i.created), config.throughputWeeks, now),

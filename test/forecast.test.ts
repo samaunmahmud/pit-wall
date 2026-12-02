@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SCOPE_GROWTH_DAMPING,
   monteCarloForecast,
+  raceStartCutoff,
   throughputWindowWeeks,
   toDatedForecast,
   weeklyScopeGrowth,
@@ -138,5 +139,18 @@ describe('weeklyScopeGrowth', () => {
 
   it('keeps the halving as a named, documented constant', () => {
     expect(SCOPE_GROWTH_DAMPING).toBe(0.5);
+  });
+});
+
+describe('raceStartCutoff', () => {
+  it('treats work filed on the race start day as the starting grid', () => {
+    expect(raceStartCutoff('2026-11-09')).toBe(Date.parse('2026-11-10T00:00:00Z'));
+    const backlog = Array.from({ length: 128 }, () => '2026-11-09T21:07:00Z');
+    expect(weeklyScopeGrowth(backlog, '2026-11-09', 12, new Date('2026-12-02T16:00:00Z'))).toBe(0);
+  });
+
+  it('uses a full timestamp as-is, and NaN for junk', () => {
+    expect(raceStartCutoff('2026-11-09T12:00:00Z')).toBe(Date.parse('2026-11-09T12:00:00Z'));
+    expect(raceStartCutoff('soon')).toBeNaN();
   });
 });

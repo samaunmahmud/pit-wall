@@ -1,7 +1,8 @@
 import Resolver from '@forge/resolver';
-import { hasErrors, mergeRaceConfig, validateRaceConfig } from '../domain/config';
+import { hasErrors, mergeRaceConfig, resolveRaceStart, validateRaceConfig } from '../domain/config';
 import type { Failure, Result } from '../domain/failure';
-import { JiraRequestError } from '../jira/client';
+import type { RaceConfig } from '../domain/types';
+import { JiraRequestError, fetchFirstCreated } from '../jira/client';
 import { writeRaceReport } from '../llm/raceEngineer';
 import { getRaceState, runStrategy } from '../raceService';
 import { getRaceConfig, getRecentSnapshots, saveRaceConfig, trackProject } from '../storage/snapshots';
@@ -61,13 +62,20 @@ define('simulate', async ({ payload, context }) => {
   });
 });
 
+/** The stored setup with an automatic race start worked out, so race setup shows the real date. */
+async function withRaceStart(config: RaceConfig): Promise<RaceConfig> {
+  if (!config.raceStartAuto) return config;
+  const first = await fetchFirstCreated(config.projectKey);
+  return resolveRaceStart(config, first ? [first] : []);
+}
+
 define('getConfig', async ({ payload, context }) => {
-  return getRaceConfig(projectKeyFrom(context, payload));
+  return withRaceStart(await getRaceConfig(projectKeyFrom(context, payload)));
 });
 
 define('saveConfig', async ({ payload, context }) => {
   const projectKey = projectKeyFrom(context, payload);
-  const config = mergeRaceConfig(await getRaceConfig(projectKey), payload?.config);
+  const config = await withRaceStart(mergeRaceConfig(await getRaceConfig(projectKey), payload?.config));
   const errors = validateRaceConfig(config);
   if (hasErrors(errors)) throw new InvalidInputError(Object.values(errors).join(' '));
   await saveRaceConfig(config);

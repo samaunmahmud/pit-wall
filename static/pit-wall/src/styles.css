@@ -542,6 +542,9 @@ b, strong { font-weight: 700; }
 .setup-form { display: flex; flex-direction: column; gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 5px; }
 .field-label { font: 650 var(--fs-sm) var(--sans); color: var(--text-2); }
+.field-auto { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.field-auto input { flex: 1 1 160px; }
+.field-auto-value { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-md); color: var(--text); }
 .field input {
   background: var(--bg-1); color: var(--text); color-scheme: dark;
   border: 1px solid var(--edge-strong); border-radius: 6px;

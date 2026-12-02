@@ -1,3 +1,4 @@
+import { raceStartCutoff } from './forecast';
 import type { CarTelemetry, Epic, WorkItem } from './types';
 
 const DAY_MS = 86_400_000;
@@ -73,7 +74,7 @@ export function computeCarTelemetry(
   opts: TelemetryOptions,
 ): CarTelemetry[] {
   const now = opts.now ?? new Date();
-  const start = new Date(opts.raceStart).getTime();
+  const start = raceStartCutoff(opts.raceStart);
   const elapsedShare = raceElapsedShare(opts.raceStart, opts.targetDate, now);
 
   return epics.map((epic) => {

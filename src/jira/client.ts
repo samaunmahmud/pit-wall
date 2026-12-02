@@ -96,6 +96,24 @@ export async function fetchWorkItems(
 }
 
 /**
+ * When the project's first issue was created, or null for an empty project. One
+ * single-result search, so race setup can show the automatic start without
+ * loading every issue.
+ */
+export async function fetchFirstCreated(projectKey: string, as: Requester = 'user'): Promise<string | null> {
+  const client = as === 'app' ? api.asApp() : api.asUser();
+  const res = await client.requestJira(route`/rest/api/3/search/jql`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jql: `project = "${projectKey}" ORDER BY created ASC`, fields: ['created'], maxResults: 1 }),
+  });
+  if (!res.ok) throw await toJiraError(res);
+  const body = (await res.json()) as { issues?: { fields?: { created?: unknown } }[] };
+  const created = body.issues?.[0]?.fields?.created;
+  return typeof created === 'string' ? created : null;
+}
+
+/**
  * The project's active sprint, or null when it has none (sprints switched off,
  * no board, nothing started). Uses only issue search and the field list, so it
  * needs no Jira Software scopes. Qualifying is secondary to the race view, so

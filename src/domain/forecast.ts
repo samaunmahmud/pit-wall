@@ -170,7 +170,7 @@ export function weeklyScopeGrowth(
   windowWeeks: number,
   now: Date = new Date(),
 ): number {
-  const start = Date.parse(raceStart);
+  const start = raceStartCutoff(raceStart);
   if (!Number.isFinite(start)) return 0;
   const windowStart = now.getTime() - Math.max(1, windowWeeks) * 7 * DAY_MS;
   const from = Math.max(start, windowStart);
@@ -182,4 +182,16 @@ export function weeklyScopeGrowth(
   }
   const weeks = Math.max(1, (end - from) / (7 * DAY_MS));
   return (added / weeks) * SCOPE_GROWTH_DAMPING;
+}
+
+/**
+ * The moment after which new work counts as added mid-race. A race start given
+ * as a plain date covers that whole day: a backlog filed on the first day (often
+ * hours after midnight) is the starting grid, not churn. A full timestamp is used
+ * as-is. NaN for anything unparseable.
+ */
+export function raceStartCutoff(raceStart: string): number {
+  const t = Date.parse(raceStart);
+  if (!Number.isFinite(t)) return Number.NaN;
+  return /^\d{4}-\d{2}-\d{2}$/.test(raceStart) ? t + DAY_MS : t;
 }
