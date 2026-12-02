@@ -74,3 +74,25 @@ describe('raceElapsedShare', () => {
     expect(raceElapsedShare('2026-11-01', '2026-11-11', new Date('2026-12-01T00:00:00Z'))).toBe(1);
   });
 });
+
+describe('engine temp: work concentration', () => {
+  const opts = { raceStart: '2026-10-08', targetDate: '2026-12-08', now };
+  const epic = [{ key: 'E-1', summary: 'Epic' }];
+  const todo = (n: number, assigneeId: string | null) =>
+    Array.from({ length: n }, (_, i) => item({ key: `${assigneeId}-${i}`, assigneeId }));
+
+  it('is skipped when one person has all the open work (a single-assignee site reads cool, not 100%)', () => {
+    const [car] = computeCarTelemetry(epic, [...todo(6, 'a')], opts);
+    expect(car!.engineTemp).toBe(0);
+  });
+
+  it('is skipped when nobody is assigned', () => {
+    const [car] = computeCarTelemetry(epic, todo(6, null), opts);
+    expect(car!.engineTemp).toBe(0);
+  });
+
+  it('still heats up when two or more people share the work unevenly', () => {
+    const [car] = computeCarTelemetry(epic, [...todo(5, 'a'), ...todo(1, 'b')], opts);
+    expect(car!.engineTemp).toBe(Math.round((5 / 6) * 55));
+  });
+});

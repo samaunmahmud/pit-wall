@@ -103,7 +103,10 @@ export function computeCarTelemetry(
     const perPerson = new Map<string, number>();
     for (const i of open) if (i.assigneeId) perPerson.set(i.assigneeId, (perPerson.get(i.assigneeId) ?? 0) + 1);
     const maxShare = open.length === 0 ? 0 : Math.max(0, ...perPerson.values()) / open.length;
-    const engineTemp = clamp(wipPerPerson * 22 + (open.length >= 4 ? maxShare * 55 : 0));
+    // Concentration only means something when there is someone to share the work with:
+    // with one person (or nobody) on the open work, it would always read 100%.
+    const concentration = open.length >= 4 && people.size >= 2 ? maxShare * 55 : 0;
+    const engineTemp = clamp(wipPerPerson * 22 + concentration);
 
     const L = TELEMETRY_LIMITS;
     const state: CarTelemetry['state'] =
