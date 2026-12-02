@@ -1,3 +1,4 @@
+import { NO_FINISH_VERDICT, noFinishReason } from '../domain/forecast';
 import { FAILURE_COPY } from '../domain/failure';
 import { hasReliableForecast } from '../domain/readiness';
 import { buildStakeholderUpdate, renderStakeholderUpdate } from '../domain/stakeholderUpdate';
@@ -61,9 +62,12 @@ export const forecastAction = (payload: ActionPayload) => guarded(async () => {
     // Null rather than a fake 0% / two-years-out date when there's no history.
     forecastAvailable: reliable,
     onTimeProbability: reliable ? f.onTimeProbability : null,
+    // Null means that share of simulated races never finished: there is no date to quote.
     p50: reliable ? f.p50Date : null,
     p85: reliable ? f.p85Date : null,
     p95: reliable ? f.p95Date : null,
+    finishInSight: reliable ? f.finishInSight : null,
+    noFinishReason: reliable && !f.finishInSight ? `${NO_FINISH_VERDICT}: ${noFinishReason(f)}` : null,
     trials: f.trials,
     // Short-term commitment check: the active sprint, or the race setup number.
     qualifying: state.qualifying
@@ -111,8 +115,11 @@ export const simulateAction = (payload: ActionPayload) => guarded(async () => {
   });
   return {
     scenario: result.description,
+    // Null = no P85 finish inside the forecast horizon; never a date.
     baselineP85: result.baseline.p85Date,
     scenarioP85: result.scenario.p85Date,
+    baselineFinishInSight: result.baseline.finishInSight,
+    scenarioFinishInSight: result.scenario.finishInSight,
     daysSavedP85: result.daysSavedP85,
     baselineOnTime: result.baseline.onTimeProbability,
     scenarioOnTime: result.scenario.onTimeProbability,

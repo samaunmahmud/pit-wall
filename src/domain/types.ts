@@ -82,13 +82,25 @@ export interface ForecastResult {
   histogram: Record<number, number>;
   /** Share of trials that never finished within maxWeeks. */
   dnfRate: number;
+  /** Weeks simulated before a trial counts as never finishing. */
+  horizonWeeks: number;
+  /** The inputs behind the result, so "no finish in sight" can say why. */
+  meanWeeklyThroughput: number;
+  weeklyScopeGrowth: number;
 }
 
 export interface DatedForecast extends ForecastResult {
   startDate: string;
-  p50Date: string;
-  p85Date: string;
-  p95Date: string;
+  /**
+   * Finish dates at each percentile, or null when that share of races never
+   * finished inside the horizon. Null is never shown as a date: the horizon is
+   * a simulation limit, not a finish.
+   */
+  p50Date: string | null;
+  p85Date: string | null;
+  p95Date: string | null;
+  /** False when more than half the races never finish: show "no finish in sight", not dates. */
+  finishInSight: boolean;
   targetDate?: string;
   /** 0..1 probability of finishing on or before targetDate. */
   onTimeProbability?: number;
@@ -171,12 +183,14 @@ export interface CutGain {
   epicKey: string;
   openItems: number;
   daysGainedP85: number;
+  /** When the race has no P85 finish in sight: cutting this epic alone brings one back. */
+  restoresFinish?: true;
 }
 
 export interface StrategyResult {
   baseline: DatedForecast;
   scenario: DatedForecast;
-  /** Positive = scenario finishes earlier (P85, in days). */
-  daysSavedP85: number;
+  /** Positive = scenario finishes earlier (P85, in days). Null when either side has no P85 date. */
+  daysSavedP85: number | null;
   description: string;
 }

@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { finishOdds, finishWindow, mostUrgentCall, oddsWords, raceHeadline, shortDate, type FinishWindow } from '@domain/raceStatus';
 import type { DeliveryStatus } from '@domain/stakeholderUpdate';
+import { finishDateWords } from '@domain/forecast';
 import type { CarTelemetry, DatedForecast, RadioCall } from '@domain/types';
 import { TickNumber } from '../motion';
 import { BackdropCar } from './RaceCar';
@@ -50,7 +51,7 @@ export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, 
       <div className="hero-main">
         <h1 id="hero-verdict" className="hero-verdict">{head.verdict}</h1>
         <p className="hero-detail">{head.detail}</p>
-        {reliable && <FinishWindowChart forecast={forecast} now={now} slipDays={head.slipDays} />}
+        {reliable && forecast.finishInSight && <FinishWindowChart forecast={forecast} now={now} slipDays={head.slipDays} />}
       </div>
 
       <aside className={`hero-call prio-${call?.priority ?? 'info'}`} aria-label="Engineer's call">
@@ -111,12 +112,11 @@ function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecas
 
   // Day and month only: the axis spans weeks, and the full dates are in the headline and label.
   const dm = (iso: string) => shortDate(iso, iso);
-  const marks: Mark[] = [
-    { key: 'today', week: -0.5, name: 'Today', date: dm(now) },
-    { key: 'p50', week: win.marks.p50, name: 'P50', date: dm(forecast.p50Date) },
-    { key: 'p85', week: win.marks.p85, name: 'P85', date: dm(forecast.p85Date), tone: late ? 'alert' : undefined },
-    { key: 'p95', week: win.marks.p95, name: 'P95', date: dm(forecast.p95Date) },
-  ];
+  const marks: Mark[] = [{ key: 'today', week: -0.5, name: 'Today', date: dm(now) }];
+  // A percentile past the forecast horizon has no date, so it gets no mark.
+  if (forecast.p50Date) marks.push({ key: 'p50', week: win.marks.p50, name: 'P50', date: dm(forecast.p50Date) });
+  if (forecast.p85Date) marks.push({ key: 'p85', week: win.marks.p85, name: 'P85', date: dm(forecast.p85Date), tone: late ? 'alert' : undefined });
+  if (forecast.p95Date) marks.push({ key: 'p95', week: win.marks.p95, name: 'P95', date: dm(forecast.p95Date) });
   if (win.marks.target !== undefined && forecast.targetDate) {
     marks.push({ key: 'target', week: win.marks.target - 0.5, name: 'Target', date: dm(forecast.targetDate), tone: 'warn' });
   }
@@ -132,7 +132,7 @@ function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecas
 
   const label = [
     `Finish forecast from ${forecast.trials.toLocaleString('en-GB')} simulated races:`,
-    `P50 ${forecast.p50Date}, P85 ${forecast.p85Date}, P95 ${forecast.p95Date}.`,
+    `P50 ${finishDateWords(forecast.p50Date, forecast)}, P85 ${finishDateWords(forecast.p85Date, forecast)}, P95 ${finishDateWords(forecast.p95Date, forecast)}.`,
     forecast.targetDate ? `Target ${forecast.targetDate}.` : '',
     slipDays !== null ? (late ? `P85 is ${slipDays} days after target.` : `P85 is ${-slipDays} days before target.`) : '',
   ].join(' ');

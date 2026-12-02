@@ -38,9 +38,11 @@ export function simulateStrategy(ctx: StrategyContext, scenario: StrategyScenari
 
   const baseline = toDatedForecast(base, ctx.startDate, ctx.targetDate);
   const scenarioF = toDatedForecast(scen, ctx.startDate, ctx.targetDate);
-  const daysSavedP85 = Math.round(
-    (new Date(baseline.p85Date).getTime() - new Date(scenarioF.p85Date).getTime()) / DAY_MS,
-  );
+  // Only measurable when both sides have a P85 date; a finish past the horizon has no date to subtract.
+  const daysSavedP85 =
+    baseline.p85Date && scenarioF.p85Date
+      ? Math.round((Date.parse(baseline.p85Date) - Date.parse(scenarioF.p85Date)) / DAY_MS)
+      : null;
 
   const bits: string[] = [];
   if (cut.size) bits.push(`cut ${[...cut].join(', ')} (${remainingBaseline - remainingScenario} items)`);
@@ -67,14 +69,22 @@ export function epicCutGains(
 ): CutGain[] {
   const open = ctx.items.filter((i) => i.statusCategory !== 'done');
   const seed = ctx.seed ?? FORECAST_SEED;
-  const weeksFor = (remaining: number) =>
-    monteCarloForecast({ weeklyThroughput: ctx.weeklyThroughput, remaining, weeklyScopeGrowth: ctx.weeklyScopeGrowth, seed }).p85Weeks;
-  const baseWeeks = weeksFor(open.length);
+  const run = (remaining: number) =>
+    monteCarloForecast({ weeklyThroughput: ctx.weeklyThroughput, remaining, weeklyScopeGrowth: ctx.weeklyScopeGrowth, seed });
+  const base = run(open.length);
+  const baseWeeks = base.p85Weeks;
+  const baseInSight = baseWeeks <= base.horizonWeeks;
   const gains: CutGain[] = [];
   for (const epicKey of new Set(epicKeys)) {
     const openItems = open.filter((i) => i.epicKey === epicKey).length;
     if (openItems === 0) continue;
-    gains.push({ epicKey, openItems, daysGainedP85: Math.max(0, (baseWeeks - weeksFor(open.length - openItems)) * 7) });
+    const cut = run(open.length - openItems);
+    if (!baseInSight) {
+      // No baseline date to gain days against: say only whether the cut brings a P85 finish into sight.
+      gains.push({ epicKey, openItems, daysGainedP85: 0, ...(cut.p85Weeks <= cut.horizonWeeks ? { restoresFinish: true as const } : {}) });
+      continue;
+    }
+    gains.push({ epicKey, openItems, daysGainedP85: Math.max(0, (baseWeeks - cut.p85Weeks) * 7) });
   }
-  return gains.sort((a, b) => b.daysGainedP85 - a.daysGainedP85 || b.openItems - a.openItems || a.epicKey.localeCompare(b.epicKey));
+  return gains.sort((a, b) => Number(!!b.restoresFinish) - Number(!!a.restoresFinish) || b.daysGainedP85 - a.daysGainedP85 || b.openItems - a.openItems || a.epicKey.localeCompare(b.epicKey));
 }

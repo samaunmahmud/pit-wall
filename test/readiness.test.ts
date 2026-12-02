@@ -82,7 +82,8 @@ describe('assessRace', () => {
 describe('radio with an unreliable forecast', () => {
   const forecast = {
     trials: 100, p50Weeks: 105, p85Weeks: 105, p95Weeks: 105, histogram: {}, dnfRate: 1,
-    startDate: '2026-11-08', p50Date: '2028-11-05', p85Date: '2028-11-05', p95Date: '2028-11-05',
+    startDate: '2026-11-08', p50Date: null, p85Date: null, p95Date: null,
+    finishInSight: false, horizonWeeks: 104, meanWeeklyThroughput: 0, weeklyScopeGrowth: 0,
     targetDate: '2026-12-20', onTimeProbability: 0,
   } satisfies DatedForecast;
 
@@ -119,6 +120,7 @@ describe('mock scenarios', () => {
     finished: ['chequered_flag'],
     clustered: [],
     no_sprint: [],
+    no_finish: [],
   };
 
   for (const scenario of MOCK_DATA_SCENARIOS) {

@@ -47,8 +47,11 @@ export function monteCarloForecast(input: ForecastInput): ForecastResult {
   const outcomes: number[] = [];
   let dnf = 0;
 
+  const meanWeeklyThroughput = samples.length ? (samples.reduce((a, b) => a + b, 0) / samples.length) * capacity : 0;
+  const inputs = { horizonWeeks: maxWeeks, meanWeeklyThroughput, weeklyScopeGrowth: growth };
+
   if (input.remaining <= 0) {
-    return { trials, p50Weeks: 0, p85Weeks: 0, p95Weeks: 0, histogram: { 0: trials }, dnfRate: 0 };
+    return { trials, p50Weeks: 0, p85Weeks: 0, p95Weeks: 0, histogram: { 0: trials }, dnfRate: 0, ...inputs };
   }
 
   const canProgress = capacity > 0 && samples.some((s) => s > 0);
@@ -81,6 +84,7 @@ export function monteCarloForecast(input: ForecastInput): ForecastResult {
     p95Weeks: percentile(outcomes, 0.95),
     histogram,
     dnfRate: dnf / trials,
+    ...inputs,
   };
 }
 
@@ -90,18 +94,24 @@ export function addDays(iso: string, days: number): string {
   return new Date(new Date(iso).getTime() + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** More than this share of races never finishing means there is no finish in sight. */
+export const NO_FINISH_DNF_SHARE = 0.5;
+
 /** Converts a weeks-based forecast into calendar dates and an on-time probability. */
 export function toDatedForecast(
   result: ForecastResult,
   startDate: string,
   targetDate?: string,
 ): DatedForecast {
+  // A percentile past the horizon is a race that never finished: no date, ever.
+  const dateAt = (weeks: number) => (weeks > result.horizonWeeks ? null : addDays(startDate, weeks * 7));
   const dated: DatedForecast = {
     ...result,
     startDate: startDate.slice(0, 10),
-    p50Date: addDays(startDate, result.p50Weeks * 7),
-    p85Date: addDays(startDate, result.p85Weeks * 7),
-    p95Date: addDays(startDate, result.p95Weeks * 7),
+    p50Date: dateAt(result.p50Weeks),
+    p85Date: dateAt(result.p85Weeks),
+    p95Date: dateAt(result.p95Weeks),
+    finishInSight: result.dnfRate <= NO_FINISH_DNF_SHARE,
   };
   if (targetDate) {
     // Whole calendar days, both as dates: the percentile dates above drop the start's
@@ -194,4 +204,28 @@ export function raceStartCutoff(raceStart: string): number {
   const t = Date.parse(raceStart);
   if (!Number.isFinite(t)) return Number.NaN;
   return /^\d{4}-\d{2}-\d{2}$/.test(raceStart) ? t + DAY_MS : t;
+}
+
+/** The words every surface uses instead of a date when most races never finish. */
+export const NO_FINISH_VERDICT = 'No finish in sight at this pace';
+
+const approx = (n: number) => `≈${n >= 3 ? Math.round(n) : Math.round(n * 10) / 10}`;
+const horizonWords = (weeks: number) => (weeks % 52 === 0 ? `${weeks / 52}-year` : `${weeks}-week`);
+
+/**
+ * Why the races don't finish, in one line, from the same inputs the simulation used:
+ * either scope arrives faster than work is done, or the pace is too slow for the
+ * remaining work inside the forecast horizon.
+ */
+export function noFinishReason(f: Pick<ForecastResult, 'meanWeeklyThroughput' | 'weeklyScopeGrowth' | 'horizonWeeks'>): string {
+  const done = f.meanWeeklyThroughput;
+  const added = f.weeklyScopeGrowth;
+  if (done <= 0) return 'Nothing has finished in the throughput window, so there is no pace to forecast from.';
+  if (added >= done) return `${approx(added)} items added a week vs ${approx(done)} finished.`;
+  return `${approx(done)} finished a week vs ${approx(added)} added: the remaining work outlasts the ${horizonWords(f.horizonWeeks)} forecast horizon.`;
+}
+
+/** A percentile date for prose: the date, or a plain statement that it lies past the horizon. */
+export function finishDateWords(date: string | null, f: Pick<ForecastResult, 'horizonWeeks'>): string {
+  return date ?? `beyond the ${horizonWords(f.horizonWeeks)} forecast horizon`;
 }

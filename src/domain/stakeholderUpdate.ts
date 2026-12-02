@@ -1,3 +1,4 @@
+import { NO_FINISH_VERDICT, finishDateWords, noFinishReason } from './forecast';
 import { hasReliableForecast } from './readiness';
 import { riskScore } from './telemetry';
 import type { CarTelemetry, RaceState } from './types';
@@ -87,13 +88,17 @@ export function buildStakeholderUpdate(state: RaceState): StakeholderUpdate {
       ? `Not enough completed work yet to forecast a finish date${target ? ` for ${target}` : ''}.`
       : target
         ? `${pct}% chance of finishing by ${target}.`
-        : `Likely finish ${f.p85Date} (85% confidence).`;
+        : `Likely finish ${finishDateWords(f.p85Date, f)} (85% confidence).`;
+  // Plain business language: the racing phrase "at this pace" reads fine to anyone.
+  const noFinish = reliable && !f.finishInSight;
 
-  const forecast = reliable
+  const forecast = noFinish
+    ? [`${NO_FINISH_VERDICT}. ${noFinishReason(f)}`, `Based on ${f.trials.toLocaleString('en-GB')} simulations of the team's recent completion rate.`]
+    : reliable
     ? [
-        `50% likely by ${f.p50Date}`,
-        `85% likely by ${f.p85Date}`,
-        `95% likely by ${f.p95Date}`,
+        `50% likely by ${finishDateWords(f.p50Date, f)}`,
+        `85% likely by ${finishDateWords(f.p85Date, f)}`,
+        `95% likely by ${finishDateWords(f.p95Date, f)}`,
         `Based on ${f.trials.toLocaleString('en-GB')} simulations of the team's recent completion rate.`,
       ]
     : [];
@@ -105,7 +110,8 @@ export function buildStakeholderUpdate(state: RaceState): StakeholderUpdate {
       const them = high.length === 1 ? 'it' : 'them';
       decisions.push(`Review scope on ${high.map((r) => r.epic).join(', ')}: cutting or deferring ${them} is the quickest way to recover the date.`);
     }
-    if (target) decisions.push(`Agree whether ${target} still holds or should move towards ${f.p85Date}.`);
+    if (target && f.p85Date) decisions.push(`Agree whether ${target} still holds or should move towards ${f.p85Date}.`);
+    else if (target) decisions.push(`Agree what to cut or add so that ${target}, or any date, becomes reachable.`);
   }
   if (risks.some((r) => r.concerns.some((c) => c.includes('blocked')))) {
     decisions.push('Help clear the oldest blocked items.');

@@ -1,3 +1,4 @@
+import { NO_FINISH_VERDICT, finishDateWords, noFinishReason } from './forecast';
 import type { QualifyingView } from './qualifying';
 import { riskScore } from './telemetry';
 import type { CarTrend, RaceTrends } from './trends';
@@ -25,19 +26,27 @@ export function generateRadioCalls(
   // project. Shouting "box box" about that would be noise, so stay quiet on dates.
   if (forecastReliable && forecast.onTimeProbability !== undefined && forecast.targetDate) {
     const pct = Math.round(forecast.onTimeProbability * 100);
-    if (pct < 50) {
+    const p85 = finishDateWords(forecast.p85Date, forecast);
+    if (!forecast.finishInSight) {
       calls.push({
         id: FORECAST_CALL_ID,
         priority: 'box',
         createdAt: at,
-        message: `Box box. ${pct}% chance of making ${forecast.targetDate}. P85 finish is ${forecast.p85Date}. We need a strategy call.`,
+        message: `Box box. ${NO_FINISH_VERDICT}: ${noFinishReason(forecast)} We need a strategy call.`,
+      });
+    } else if (pct < 50) {
+      calls.push({
+        id: FORECAST_CALL_ID,
+        priority: 'box',
+        createdAt: at,
+        message: `Box box. ${pct}% chance of making ${forecast.targetDate}. P85 finish is ${p85}. We need a strategy call.`,
       });
     } else if (pct < 80) {
       calls.push({
         id: FORECAST_CALL_ID,
         priority: 'warning',
         createdAt: at,
-        message: `Target is marginal. ${pct}% on-time, P85 ${forecast.p85Date}. Manage the gap.`,
+        message: `Target is marginal. ${pct}% on-time, P85 ${p85}. Manage the gap.`,
       });
     } else {
       calls.push({

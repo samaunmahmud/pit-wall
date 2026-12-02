@@ -1,6 +1,6 @@
 import { deliveryStatus, type DeliveryStatus } from './stakeholderUpdate';
 import { FORECAST_CALL_ID } from './radio';
-import { addDays } from './forecast';
+import { NO_FINISH_VERDICT, addDays, noFinishReason } from './forecast';
 import type { DatedForecast, RadioCall, RadioPriority } from './types';
 
 /**
@@ -95,6 +95,27 @@ export function raceHeadline(forecast: DatedForecast, reliable: boolean, now: st
       verdict: 'No lap times yet.',
       slipDays: null,
       detail: 'The forecast appears once work starts closing.',
+    };
+  }
+  const pctNow = forecast.onTimeProbability === undefined || !target ? null : Math.round(forecast.onTimeProbability * 100);
+  if (!forecast.finishInSight || forecast.p50Date === null) {
+    return {
+      status: pctNow === null ? 'no_forecast' : (deliveryStatus(forecast.onTimeProbability!, true) as Exclude<DeliveryStatus, 'no_forecast'>),
+      pct: pctNow,
+      verdict: NO_FINISH_VERDICT,
+      slipDays: null,
+      detail: `${noFinishReason(forecast)} Make a strategy call: cut an epic or add capacity.`,
+    };
+  }
+  if (forecast.p85Date === null) {
+    // Most races finish, but more than 15% never do: the P85 has no date to show.
+    const neverPct = Math.round(forecast.dnfRate * 100);
+    return {
+      status: pctNow === null ? 'no_forecast' : (deliveryStatus(forecast.onTimeProbability!, true) as Exclude<DeliveryStatus, 'no_forecast'>),
+      pct: pctNow,
+      verdict: `Half the races finish by ${shortDate(forecast.p50Date, now)}`,
+      slipDays: null,
+      detail: `${neverPct}% of simulated races never finish. ${noFinishReason(forecast)}`,
     };
   }
   const p85 = shortDate(forecast.p85Date, now);

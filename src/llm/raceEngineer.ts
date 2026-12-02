@@ -1,4 +1,5 @@
 import { chat, list, type ChatResponse } from '@forge/llm';
+import { NO_FINISH_VERDICT, noFinishReason } from '../domain/forecast';
 import type { RaceState } from '../domain/types';
 
 /**
@@ -34,9 +35,12 @@ export async function writeRaceReport(state: RaceState): Promise<string | null> 
   const facts = {
     target: state.forecast.targetDate,
     onTime: state.forecast.onTimeProbability,
+    // Null = that share of simulated races never finished; the model must not invent a date.
     p50: state.forecast.p50Date,
     p85: state.forecast.p85Date,
     p95: state.forecast.p95Date,
+    finishInSight: state.forecast.finishInSight,
+    noFinish: state.forecast.finishInSight ? null : `${NO_FINISH_VERDICT}: ${noFinishReason(state.forecast)}`,
     cars: state.cars.map((c) => ({
       epic: c.name,
       progressPct: Math.round(c.progress * 100),
@@ -58,6 +62,7 @@ export async function writeRaceReport(state: RaceState): Promise<string | null> 
           content:
             'You are an F1 race engineer writing a short post-session report about a software release. ' +
             'Use ONLY the numbers provided. Never name or rank individual people. ' +
+            'A null date means no finish within the forecast horizon: say so in words and never invent a date. ' +
             'Sections: Headline, Pace, Problems, Strategy recommendation. Under 200 words.',
         },
         { role: 'user', content: JSON.stringify(facts) },

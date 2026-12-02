@@ -59,6 +59,14 @@ export function buildMockData(now = new Date(), seed = 11) {
 const MOCK_SCOPE_GROWTH = 1.5;
 
 /**
+ * Scope per week in each scenario. `no_finish` adds work faster than the team
+ * closes it, like the live PIT seed did before scope growth ignored the backlog,
+ * so the "no finish in sight" state can be designed locally.
+ */
+const mockScopeGrowth = (scenario: MockDataScenario, throughput: number[]) =>
+  scenario === 'no_finish' ? Math.max(4, 2 * Math.max(0, ...throughput)) : MOCK_SCOPE_GROWTH;
+
+/**
  * Data situations the UI must handle, reproducible locally with `?scenario=` in
  * mock mode. Failure scenarios (no access, Jira down) live in the UI's api layer.
  */
@@ -71,6 +79,7 @@ export const MOCK_DATA_SCENARIOS = [
   'finished',
   'clustered',
   'no_sprint',
+  'no_finish',
 ] as const;
 export type MockDataScenario = (typeof MOCK_DATA_SCENARIOS)[number];
 
@@ -187,7 +196,7 @@ export function buildMockRace(now = new Date(), config?: RaceConfig, scenario: M
     items,
     throughput,
     sprint: mockSprint(items, now, scenario),
-    weeklyScopeGrowth: MOCK_SCOPE_GROWTH,
+    weeklyScopeGrowth: mockScopeGrowth(scenario, throughput),
     now,
     source: 'mock',
   });
@@ -198,7 +207,7 @@ export function mockStrategyContext(now = new Date(), config?: RaceConfig, scena
   return {
     items,
     weeklyThroughput: throughput,
-    weeklyScopeGrowth: MOCK_SCOPE_GROWTH,
+    weeklyScopeGrowth: mockScopeGrowth(scenario, throughput),
     startDate: now.toISOString(),
     targetDate: cfg.targetDate,
   };

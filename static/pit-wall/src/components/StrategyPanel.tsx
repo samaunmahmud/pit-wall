@@ -113,7 +113,11 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
                   </span>
                   <span className="cut-name">{car.name}</span>
                   <span className="cut-gain mono">
-                    {g.daysGainedP85 > 0 ? `+${g.daysGainedP85} days earlier` : 'no change to P85'}
+                    {g.restoresFinish
+                      ? 'brings a finish into sight'
+                      : g.daysGainedP85 > 0
+                        ? `+${g.daysGainedP85} days earlier`
+                        : before.p85Date === null ? 'no finish in sight yet' : 'no change to P85'}
                   </span>
                   <span className="sr-only">, {g.openItems} open items</span>
                 </label>
@@ -151,14 +155,14 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
               label="P85 finish"
               before={dm(before.p85Date)}
               after={after && dm(after.p85Date)}
-              tone={after && tone(daysBetween(after.p85Date, before.p85Date))}
+              tone={after && p85Tone(before.p85Date, after.p85Date)}
             />
             {before.targetDate && (
               <Compare
                 label="Gap to target"
                 before={gap(before)}
                 after={after && gap(after)}
-                tone={after && (daysBetween(after.targetDate!, after.p85Date) > 0 ? 'warn' : 'ok')}
+                tone={after && (after.p85Date === null ? 'alert' : daysBetween(after.targetDate!, after.p85Date) > 0 ? 'warn' : 'ok')}
               />
             )}
             <div className="strategy-actions">
@@ -193,11 +197,19 @@ function Compare({ label, before, after, tone }: { label: string; before: string
   );
 }
 
-/** Day and month: the year is in the hero headline. */
-const dm = (iso: string) => shortDate(iso, iso);
+/** Day and month: the year is in the hero headline. A P85 past the horizon is never a date. */
+const dm = (iso: string | null) => (iso === null ? 'No finish' : shortDate(iso, iso));
+/** Earlier is better; gaining or losing a finish at all beats any number of days. */
+function p85Tone(before: string | null, after: string | null): string | undefined {
+  if (before === null && after === null) return undefined;
+  if (before === null) return 'ok';
+  if (after === null) return 'alert';
+  return tone(daysBetween(after, before));
+}
 const pct = (p?: number) => (p === undefined ? '—' : `${Math.round(p * 100)}%`);
 const tone = (better: number) => (better > 0 ? 'ok' : better < 0 ? 'alert' : undefined);
 function gap(f: DatedForecast): string {
+  if (f.p85Date === null) return 'no finish';
   const d = daysBetween(f.targetDate!, f.p85Date);
   return d > 0 ? `+${d}d` : d < 0 ? `${d}d` : 'on target';
 }
