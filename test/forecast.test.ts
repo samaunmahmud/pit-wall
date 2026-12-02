@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { monteCarloForecast, throughputWindowWeeks, toDatedForecast, weeklyThroughputFrom } from '../src/domain/forecast';
+import {
+  SCOPE_GROWTH_DAMPING,
+  monteCarloForecast,
+  throughputWindowWeeks,
+  toDatedForecast,
+  weeklyScopeGrowth,
+  weeklyThroughputFrom,
+} from '../src/domain/forecast';
 
 describe('monteCarloForecast', () => {
   it('finishes immediately when nothing remains', () => {
@@ -93,5 +100,43 @@ describe('throughputWindowWeeks', () => {
     const resolved = ['2026-11-12T00:00:00Z', '2026-11-11T00:00:00Z', '2026-11-04T00:00:00Z', '2026-11-03T00:00:00Z'];
     const weeks = throughputWindowWeeks(created, 12, now);
     expect(weeklyThroughputFrom(resolved, weeks, now)).toEqual([2, 2]);
+  });
+});
+
+describe('weeklyScopeGrowth', () => {
+  const now = new Date('2026-12-02T16:00:00Z');
+  const backlog = Array.from({ length: 128 }, () => '2026-11-09T21:07:00Z');
+
+  it('does not count the backlog the race started with as growth (live PIT, 2 Dec)', () => {
+    const added = ['2026-11-10T09:00:00Z', '2026-11-16T09:00:00Z', '2026-11-26T09:00:00Z'];
+    // Race starts after the seed: only the 3 later items are new scope, over ~3.2 weeks.
+    const g = weeklyScopeGrowth([...backlog, ...added], '2026-11-10T00:00:00Z', 12, now);
+    expect(g).toBeCloseTo((3 / (22.67 / 7)) * SCOPE_GROWTH_DAMPING, 2);
+    expect(g).toBeLessThan(1);
+  });
+
+  it('counts nothing created on or before the race start', () => {
+    expect(weeklyScopeGrowth(backlog, '2026-11-09T21:07:00Z', 12, now)).toBe(0);
+  });
+
+  it('takes the rate over the weeks since the start, capped at the window', () => {
+    // Started a year ago, window 4 weeks: 8 items in the last 4 weeks -> 2/week, damped.
+    const recent = Array.from({ length: 8 }, (_, i) => `2026-11-${String(10 + i).padStart(2, '0')}T00:00:00Z`);
+    const old = ['2026-03-01T00:00:00Z', '2026-06-01T00:00:00Z'];
+    expect(weeklyScopeGrowth([...old, ...recent], '2025-12-01T00:00:00Z', 4, now)).toBeCloseTo(2 * SCOPE_GROWTH_DAMPING, 5);
+  });
+
+  it('never divides by less than a week, so a fresh race cannot spike', () => {
+    const twoDaysIn = ['2026-12-01T10:00:00Z', '2026-12-02T10:00:00Z'];
+    expect(weeklyScopeGrowth(twoDaysIn, '2026-11-30T16:00:00Z', 12, now)).toBeCloseTo(2 * SCOPE_GROWTH_DAMPING, 5);
+  });
+
+  it('ignores future and malformed dates, and a bad race start gives no growth', () => {
+    expect(weeklyScopeGrowth(['2027-01-01T00:00:00Z', 'nope'], '2026-11-01T00:00:00Z', 12, now)).toBe(0);
+    expect(weeklyScopeGrowth(['2026-11-20T00:00:00Z'], 'not a date', 12, now)).toBe(0);
+  });
+
+  it('keeps the halving as a named, documented constant', () => {
+    expect(SCOPE_GROWTH_DAMPING).toBe(0.5);
   });
 });

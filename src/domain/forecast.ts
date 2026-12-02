@@ -148,3 +148,38 @@ export function throughputWindowWeeks(createdDates: string[], maxWeeks: number, 
   const weeks = Math.ceil((now.getTime() - first) / (7 * DAY_MS));
   return Math.min(maxWeeks, Math.max(1, weeks));
 }
+
+/**
+ * Share of mid-race scope that the forecast expects to land in this race. Not
+ * everything filed during a race is for it: some is triaged out to a later
+ * release, and some is a split of an item that is already counted. Halving is a
+ * deliberately simple, conservative heuristic until forecasts are calibrated
+ * against real outcomes from the daily snapshots.
+ */
+export const SCOPE_GROWTH_DAMPING = 0.5;
+
+/**
+ * Expected new items per week. Only items created after the race started count:
+ * the backlog the race started with is the starting grid, not growth. The rate is
+ * taken over the weeks since the start (capped at the throughput window, and never
+ * less than one week so a few days can't spike it), then damped.
+ */
+export function weeklyScopeGrowth(
+  createdDates: string[],
+  raceStart: string,
+  windowWeeks: number,
+  now: Date = new Date(),
+): number {
+  const start = Date.parse(raceStart);
+  if (!Number.isFinite(start)) return 0;
+  const windowStart = now.getTime() - Math.max(1, windowWeeks) * 7 * DAY_MS;
+  const from = Math.max(start, windowStart);
+  const end = now.getTime();
+  let added = 0;
+  for (const iso of createdDates) {
+    const t = Date.parse(iso);
+    if (Number.isFinite(t) && t > from && t <= end) added++;
+  }
+  const weeks = Math.max(1, (end - from) / (7 * DAY_MS));
+  return (added / weeks) * SCOPE_GROWTH_DAMPING;
+}

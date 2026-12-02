@@ -1,4 +1,4 @@
-import { throughputWindowWeeks, weeklyThroughputFrom } from './domain/forecast';
+import { throughputWindowWeeks, weeklyScopeGrowth, weeklyThroughputFrom } from './domain/forecast';
 import { assembleRaceState } from './domain/race';
 import { simulateStrategy } from './domain/strategy';
 import { riskScore } from './domain/telemetry';
@@ -13,10 +13,8 @@ import { getRaceConfig } from './storage/snapshots';
 
 type Requester = 'app' | 'user';
 
-function scopeGrowthPerWeek(items: WorkItem[], weeks: number, now = new Date()): number {
-  const since = now.getTime() - weeks * 7 * 86_400_000;
-  const created = items.filter((i) => new Date(i.created).getTime() >= since).length;
-  return created / Math.max(1, weeks);
+function scopeGrowth(items: WorkItem[], raceStart: string, windowWeeks: number, now: Date): number {
+  return weeklyScopeGrowth(items.map((i) => i.created), raceStart, windowWeeks, now);
 }
 
 export async function loadRace(projectKey: string, as: Requester = 'user') {
@@ -47,7 +45,7 @@ export async function getRaceState(projectKey: string, as: Requester = 'user'): 
     items,
     throughput,
     sprint,
-    weeklyScopeGrowth: scopeGrowthPerWeek(items, 4, now) * 0.5,
+    weeklyScopeGrowth: scopeGrowth(items, config.raceStart, config.throughputWeeks, now),
     now,
     source: 'live',
   });
@@ -70,7 +68,7 @@ export async function runStrategy(
     {
       items,
       weeklyThroughput: throughput,
-      weeklyScopeGrowth: scopeGrowthPerWeek(items, 4, now) * 0.5,
+      weeklyScopeGrowth: scopeGrowth(items, config.raceStart, config.throughputWeeks, now),
       startDate: now.toISOString(),
       targetDate: config.targetDate,
     },
