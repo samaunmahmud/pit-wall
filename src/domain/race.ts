@@ -10,7 +10,7 @@ export interface RaceInputs {
   config: RaceConfig;
   epics: Epic[];
   items: WorkItem[];
-  /** Weekly completed counts over the throughput window, oldest first. */
+  /** Weekly completed counts over the throughput window, oldest first; a partial oldest week is scaled (weeklyThroughputSamples). */
   throughput: number[];
   weeklyScopeGrowth: number;
   /** The board's active sprint, if the project has one (qualifying prefers it to the setup number). */

@@ -7,6 +7,8 @@ import {
   toDatedForecast,
   weeklyScopeGrowth,
   weeklyThroughputFrom,
+  weeklyThroughputSamples,
+  MIN_DAYS_IN_PARTIAL_WEEK,
 } from '../src/domain/forecast';
 
 describe('monteCarloForecast', () => {
@@ -152,5 +154,40 @@ describe('raceStartCutoff', () => {
   it('uses a full timestamp as-is, and NaN for junk', () => {
     expect(raceStartCutoff('2026-11-09T12:00:00Z')).toBe(Date.parse('2026-11-09T12:00:00Z'));
     expect(raceStartCutoff('soon')).toBeNaN();
+  });
+});
+
+describe('weeklyThroughputSamples', () => {
+  const now = new Date('2026-12-02T16:00:00Z');
+
+  it('drops the live PIT partial week: first issue 9 Nov 21:07, oldest week ends 11 Nov 16:00 (1.8 days)', () => {
+    const created = ['2026-11-09T21:07:00Z'];
+    const resolved = ['2026-11-11T10:00:00Z', '2026-11-11T11:00:00Z', '2026-11-18T10:00:00Z', '2026-12-01T10:00:00Z'];
+    expect(weeklyThroughputFrom(resolved, 4, now)).toEqual([2, 1, 0, 1]);
+    expect(weeklyThroughputSamples(resolved, created, 12, now)).toEqual([1, 0, 1]);
+  });
+
+  it('scales a partial week with 3.5 days of data by 7/3.5', () => {
+    const created = ['2026-11-08T04:00:00Z']; // oldest bucket ends 11 Nov 16:00 -> 3.5 days of data
+    const resolved = ['2026-11-08T10:00:00Z', '2026-11-09T10:00:00Z'];
+    const s = weeklyThroughputSamples(resolved, created, 12, now);
+    expect(s).toHaveLength(4);
+    expect(s[0]).toBeCloseTo(4, 5);
+  });
+
+  it('drops a week with under two days of data', () => {
+    expect(MIN_DAYS_IN_PARTIAL_WEEK).toBe(2);
+    const created = ['2026-11-10T10:00:00Z']; // 1.75 days into the oldest bucket (ends 11 Nov 16:00)
+    expect(weeklyThroughputSamples(['2026-11-10T12:00:00Z'], created, 12, now)).toEqual([0, 0, 0]);
+  });
+
+  it('leaves full windows alone (project older than the window)', () => {
+    const created = ['2025-01-01T00:00:00Z'];
+    const resolved = ['2026-11-30T10:00:00Z'];
+    expect(weeklyThroughputSamples(resolved, created, 2, now)).toEqual(weeklyThroughputFrom(resolved, 2, now));
+  });
+
+  it('is empty, not a fake zero week, for a project under two days old', () => {
+    expect(weeklyThroughputSamples([], ['2026-12-01T20:00:00Z'], 12, now)).toEqual([]);
   });
 });

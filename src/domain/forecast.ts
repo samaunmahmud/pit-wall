@@ -229,3 +229,35 @@ export function noFinishReason(f: Pick<ForecastResult, 'meanWeeklyThroughput' | 
 export function finishDateWords(date: string | null, f: Pick<ForecastResult, 'horizonWeeks'>): string {
   return date ?? `beyond the ${horizonWords(f.horizonWeeks)} forecast horizon`;
 }
+
+/** A week with fewer days of data than this says nothing reliable about pace: it is dropped. */
+export const MIN_DAYS_IN_PARTIAL_WEEK = 2;
+
+/**
+ * The weekly throughput samples the forecast learns from, oldest first. The window
+ * is cut to the project's age (throughputWindowWeeks), so its oldest week usually
+ * starts before the first issue existed. That week is scaled up to a full week by
+ * the days of data it actually has, or dropped when it has under two days: two
+ * items closed on a project's first evening are not a two-item week.
+ */
+export function weeklyThroughputSamples(
+  resolvedDates: string[],
+  createdDates: string[],
+  maxWeeks: number,
+  now: Date = new Date(),
+): number[] {
+  const weeks = throughputWindowWeeks(createdDates, maxWeeks, now);
+  const counts = weeklyThroughputFrom(resolvedDates, weeks, now);
+  let first = Number.POSITIVE_INFINITY;
+  for (const iso of createdDates) {
+    const t = Date.parse(iso);
+    if (Number.isFinite(t) && t < first) first = t;
+  }
+  if (!Number.isFinite(first) || counts.length === 0) return counts;
+  const oldestStart = now.getTime() - weeks * 7 * DAY_MS;
+  const oldestEnd = oldestStart + 7 * DAY_MS;
+  const dataDays = (oldestEnd - Math.max(first, oldestStart)) / DAY_MS;
+  if (dataDays >= 7) return counts;
+  if (dataDays < MIN_DAYS_IN_PARTIAL_WEEK) return counts.slice(1);
+  return [counts[0]! * (7 / dataDays), ...counts.slice(1)];
+}

@@ -55,7 +55,7 @@ export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNo
       code: 'no_history',
       severity: 'warning',
       title: 'No lap times yet',
-      detail: `Nothing was completed in the last ${plural(weeks, 'week')}, so there's no pace to forecast from. The finish forecast appears once work starts closing, or widen the throughput window in race setup.`,
+      detail: `${weeks === 0 ? 'Nothing has been completed yet' : `Nothing was completed in the last ${plural(weeks, 'week')}`}, so there's no pace to forecast from. The finish forecast appears once work starts closing, or widen the throughput window in race setup.`,
     });
   } else if (activeWeeks < MIN_ACTIVE_WEEKS) {
     notices.push({

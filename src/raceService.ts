@@ -1,4 +1,4 @@
-import { throughputWindowWeeks, weeklyScopeGrowth, weeklyThroughputFrom } from './domain/forecast';
+import { weeklyScopeGrowth, weeklyThroughputSamples } from './domain/forecast';
 import { resolveRaceStart } from './domain/config';
 import { assembleRaceState } from './domain/race';
 import { simulateStrategy } from './domain/strategy';
@@ -27,9 +27,10 @@ export async function loadRace(projectKey: string, as: Requester = 'user') {
   ]);
   const now = new Date();
   const config = resolveRaceStart(stored, items.map((i) => i.created), now);
-  const throughput = weeklyThroughputFrom(
+  const throughput = weeklyThroughputSamples(
     items.filter((i) => i.resolved).map((i) => i.resolved!),
-    throughputWindowWeeks(items.map((i) => i.created), config.throughputWeeks, now),
+    items.map((i) => i.created),
+    config.throughputWeeks,
     now,
   );
   return { config, epics, items, throughput, now };
