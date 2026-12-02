@@ -8,6 +8,7 @@
  *
  *   node scripts/seed/seed-demo.mjs init     # create epics + backlog + sprints (run once)
  *   node scripts/seed/seed-demo.mjs sprints  # set up sprints only (safe to re-run)
+ *   node scripts/seed/seed-demo.mjs releases # set up the demo release (safe to re-run)
  *   node scripts/seed/seed-demo.mjs tick     # advance one simulated work day
  *
  * Sprints: one active sprint plus two planned future sprints, two weeks each.
@@ -31,6 +32,7 @@ import {
   planSprintSetup,
   workdaysBetween,
 } from './sprintPlan.mjs';
+import { DEMO_RELEASES, missingFixVersion, planReleases } from './releasePlan.mjs';
 
 // Minimal .env loader (no dependency).
 if (existsSync('.env')) {
@@ -101,6 +103,7 @@ async function init() {
     }
   }
   await sprints();
+  await releases();
   console.log('Init done. Now run `tick` once a day (see .github/workflows/seed-tick.yml).');
 }
 
@@ -290,6 +293,56 @@ async function sprints() {
   }
 }
 
+
+// ---------- Releases (fix versions) ----------
+
+const RELEASES_FEATURE = 'jsw.agility.releases';
+
+/** Team-managed projects ship with Releases switched off; versions need it on. */
+async function enableReleases() {
+  const { features } = await jira(`/rest/api/3/project/${JIRA_PROJECT_KEY}/features`);
+  const f = features.find((x) => x.feature === RELEASES_FEATURE);
+  if (f && f.state !== 'ENABLED') {
+    await jira(`/rest/api/3/project/${JIRA_PROJECT_KEY}/features/${RELEASES_FEATURE}`, { method: 'PUT', body: JSON.stringify({ state: 'ENABLED' }) });
+    console.log('Releases feature switched on');
+  }
+}
+
+/**
+ * The demo releases exist with the planned dates, and every story without a fix
+ * version joins the first one (the race). Runs daily, so follow-ups the tick adds
+ * join the release the next day, as on a real board.
+ */
+async function ensureReleases(t) {
+  await enableReleases();
+  const { id: projectId } = await jira(`/rest/api/3/project/${JIRA_PROJECT_KEY}`);
+  const existing = await jira(`/rest/api/3/project/${JIRA_PROJECT_KEY}/versions`);
+  const plan = planReleases(existing);
+  for (const r of plan.create) {
+    await jira('/rest/api/3/version', { method: 'POST', body: JSON.stringify({ ...r, projectId: Number(projectId), released: false }) });
+    console.log(`Release created: ${r.name} (${r.releaseDate})`);
+  }
+  for (const r of plan.update) {
+    const { id, ...fields } = r;
+    await jira(`/rest/api/3/version/${id}`, { method: 'PUT', body: JSON.stringify(fields) });
+    console.log(`Release updated: ${r.name} (${r.releaseDate})`);
+  }
+  const race = (await jira(`/rest/api/3/project/${JIRA_PROJECT_KEY}/versions`)).find((v) => v.name === DEMO_RELEASES[0].name);
+  const stories = await search(`project = "${JIRA_PROJECT_KEY}" AND issuetype != "${t.epic}" AND fixVersion is EMPTY`, ['fixVersions']);
+  const keys = missingFixVersion(stories);
+  for (const key of keys) {
+    await jira(`/rest/api/3/issue/${key}`, { method: 'PUT', body: JSON.stringify({ update: { fixVersions: [{ add: { id: race.id } }] } }) });
+  }
+  if (keys.length) console.log(`Release scope: ${race.name} ← ${keys.length} issues`);
+  return race;
+}
+
+async function releases() {
+  const race = await ensureReleases(await issueTypes());
+  const n = (await keysOf(`project = "${JIRA_PROJECT_KEY}" AND fixVersion = ${race.id}`)).length;
+  console.log(`  ${race.name}: release date ${race.releaseDate}, ${n} issues`);
+}
+
 /**
  * One simulated work day. Throughput varies day to day; two epics are
  * deliberately "troubled" (more blockers, more scope creep) so the demo
@@ -346,6 +399,12 @@ async function tick() {
       added++;
     }
   }
+  try {
+    await ensureReleases(t);
+  } catch (err) {
+    // History matters more than the release: never fail the tick over it.
+    console.warn(`Releases skipped: ${err.message}`);
+  }
   console.log(
     `Tick: finished ${finished}, started ${started}${pulledIn.length ? ` (${pulledIn.length} pulled into the sprint)` : ''}, ` +
       `blocked ${blocked}, unblocked ${unblocked}, scope +${added}`,
@@ -355,5 +414,6 @@ async function tick() {
 const cmd = process.argv[2];
 if (cmd === 'init') await init();
 else if (cmd === 'sprints') await sprints();
+else if (cmd === 'releases') await releases();
 else if (cmd === 'tick') await tick();
-else console.log('Usage: seed-demo.mjs init|sprints|tick');
+else console.log('Usage: seed-demo.mjs init|sprints|releases|tick');
