@@ -451,6 +451,7 @@ b, strong { font-weight: 700; }
 .prio-warning .radio-prio { color: var(--warn); }
 .prio-info .radio-prio { color: var(--accent); }
 .radio-epic { font: 500 var(--fs-xs) var(--mono); color: var(--text-3); }
+.radio-day { margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); }
 .play-btn { margin-left: auto; }
 .radio-msg { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--text); }
 .radio-empty { color: var(--text-3); }

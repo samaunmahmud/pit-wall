@@ -32,3 +32,23 @@ describe('replayFrames', () => {
     expect(f[1]!.elapsed).toBe(0.52);
   });
 });
+
+describe('replayRadio', () => {
+  it('raises a call on the day an epic gets worse, and only then', async () => {
+    const { buildDemoRace, demoSnapshots } = await import('../src/domain/demoRace');
+    const { replayFrames: frames, replayRadio } = await import('../src/domain/replay');
+    const now = new Date('2026-12-16T12:00:00Z');
+    const race = buildDemoRace('A', now);
+    const f = frames(demoSnapshots('A', now), race.cars, now, race.plan);
+    const calls = replayRadio(f);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const c of calls) {
+      const car = f[c.frame]!.cars.find((x) => x.epicKey === c.epicKey)!;
+      expect(car.state).not.toBe('green');
+      expect(c.createdAt.slice(0, 10)).toBe(f[c.frame]!.date);
+    }
+    // Each epic is called at most once per state it reached.
+    expect(new Set(calls.map((c) => c.id)).size).toBe(calls.length);
+    expect(calls.some((c) => c.priority === 'box' && c.epicKey === 'DEMO-1' && c.frame > 0)).toBe(true);
+  });
+});

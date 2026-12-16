@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { tyreTrendRadioCalls } from '@domain/radio';
 import { mostUrgentCall, radioFeed } from '@domain/raceStatus';
 import { hasReliableForecast } from '@domain/readiness';
-import { replayFrames } from '@domain/replay';
+import { replayFrames, replayRadio } from '@domain/replay';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, setDemo, undoBox, type BoxOutcome, type PitWallError } from './api';
@@ -116,6 +116,7 @@ export default function App() {
     () => (race && snapshots ? replayFrames(snapshots, race.cars, new Date(race.generatedAt), race.plan) : []),
     [race, snapshots],
   );
+  const replayCalls = useMemo(() => replayRadio(frames), [frames]);
   // A fresh race (refresh, new setup) starts live again.
   useEffect(() => {
     setReplayAt(null);
@@ -256,7 +257,10 @@ export default function App() {
             </Track>
             </PanelBoundary>
             <PanelBoundary name="Radio">
-              <RadioFeed calls={radioFeed(radio)} />
+              <RadioFeed
+                calls={frame && !frame.live ? replayCalls.filter((c) => c.frame <= replayAt!).reverse() : radioFeed(radio)}
+                replayDate={frame && !frame.live ? frame.date : undefined}
+              />
             </PanelBoundary>
             <PanelBoundary name="Strategy call">
               <StrategyPanel
