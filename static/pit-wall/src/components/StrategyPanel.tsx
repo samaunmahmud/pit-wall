@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FAILURE_COPY } from '@domain/failure';
 import { daysBetween, shortDate } from '@domain/raceStatus';
 import type { CarTelemetry, CutGain, DatedForecast, StrategyResult } from '@domain/types';
-import { asPitWallError, fetchStrategy } from '../api';
+import { asPitWallError, fetchBestStrategy, fetchStrategy } from '../api';
+import { describeStrategy, type OptimiserResult } from '@domain/optimiser';
+import { TickNumber } from '../motion';
 
 const CAPACITY_STEPS = [-20, -10, 0, 10, 20] as const;
 const STATE_TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
@@ -19,7 +21,7 @@ export interface CutRequest {
  * move. Each epic shows the days it would gain if boxed alone (computed with the
  * race), and every change re-runs the simulation, so there's no run button.
  */
-export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
+export function StrategyPanel({ cars, gains, forecast, enabled, request, findRequest }: {
   cars: CarTelemetry[];
   gains: CutGain[];
   /** The current race forecast: the "before" side until a simulation returns. */
@@ -27,6 +29,8 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
   /** What-ifs need a forecast to compare against. */
   enabled: boolean;
   request?: CutRequest | null;
+  /** Changes when something outside the panel (a shortcut, the hero) asks it to find a strategy. */
+  findRequest?: number;
 }) {
   const [cut, setCut] = useState<string[]>([]);
   const [capacity, setCapacity] = useState(0);
@@ -35,6 +39,36 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
   const [error, setError] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
   const runId = useRef(0);
+  const [best, setBest] = useState<{ result: OptimiserResult; text: string } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const names = new Map(cars.map((c) => [c.epicKey, c.name]));
+
+  /** Search every strategy call, then apply the cheapest one that makes the date: the panel re-simulates it live. */
+  function findWay() {
+    setSearching(true);
+    setError(null);
+    fetchBestStrategy()
+      .then((r) => {
+        setBest({ result: r, text: describeStrategy(r, (k) => names.get(k) ?? k) });
+        if (r.best && (r.verdict === 'found' || r.verdict === 'out_of_reach')) {
+          setCut(r.best.scenario.cutEpics ?? []);
+          setCapacity(r.best.scenario.capacityChangePct ?? 0);
+        }
+      })
+      .catch((e) => {
+        const err = asPitWallError(e);
+        setError(err.code === 'invalid_input' ? err.message : FAILURE_COPY[err.code].hint);
+      })
+      .finally(() => setSearching(false));
+  }
+
+  useEffect(() => {
+    if (findRequest && enabled) {
+      panel.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      findWay();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findRequest]);
 
   const changed = cut.length > 0 || capacity !== 0;
 
@@ -75,8 +109,12 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
     panel.current?.querySelector<HTMLInputElement>(`input[value="${request.epicKey}"]`)?.focus({ preventScroll: true });
   }, [request, enabled]);
 
-  const toggle = (k: string) => setCut((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
+  const toggle = (k: string) => {
+    setBest(null);
+    setCut((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
+  };
   function reset() {
+    setBest(null);
     setCut([]);
     setCapacity(0);
   }
@@ -93,6 +131,22 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
         <span className="panel-meta">What if we box an epic or change capacity?</span>
         {enabled && <span className="tag tag-accent strategy-live">{busy ? 'Simulating' : 'Live simulation'}</span>}
       </div>
+
+      {enabled && (
+        <div className="find-way">
+          <button type="button" className="primary-btn find-way-btn" onClick={findWay} disabled={searching}>
+            {searching ? 'Searching strategies…' : 'Find a way to make the date'}
+          </button>
+          {best ? (
+            <p className={`find-way-text tone-${best.result.verdict === 'found' || best.result.verdict === 'on_course' ? 'ok' : 'warn'}`} aria-live="polite">
+              {best.text}
+              {best.result.tried > 1 && <span className="find-way-meta"> {best.result.tried} strategies simulated.</span>}
+            </p>
+          ) : (
+            <p className="form-hint">Searches boxing epics and adding capacity for the cheapest call that makes the date likely (85%).</p>
+          )}
+        </div>
+      )}
 
       {!enabled ? (
         <p className="form-hint">Strategy calls unlock once there's completed work to forecast from.</p>
@@ -136,7 +190,10 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
                   role="radio"
                   aria-checked={capacity === step}
                   className={`seg mono${capacity === step ? ' is-on' : ''}`}
-                  onClick={() => setCapacity(step)}
+                  onClick={() => {
+                    setBest(null);
+                    setCapacity(step);
+                  }}
                 >
                   {step === 0 ? 'Now' : `${step > 0 ? '+' : ''}${step}%`}
                 </button>
@@ -149,7 +206,9 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
               label="On-time chance"
               before={pct(before.onTimeProbability)}
               after={after && pct(after.onTimeProbability)}
+              afterNode={after?.onTimeProbability !== undefined ? <><TickNumber value={Math.round(after.onTimeProbability * 100)} />%</> : undefined}
               tone={after && tone((after.onTimeProbability ?? 0) - (before.onTimeProbability ?? 0))}
+              big
             />
             <Compare
               label="P85 finish"
@@ -177,9 +236,9 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request }: {
   );
 }
 
-function Compare({ label, before, after, tone }: { label: string; before: string; after?: string; tone?: string }) {
+function Compare({ label, before, after, afterNode, tone, big }: { label: string; before: string; after?: string; afterNode?: React.ReactNode; tone?: string; big?: boolean }) {
   return (
-    <div className="compare">
+    <div className={`compare${big ? ' compare-big' : ''}`}>
       <span className="micro">{label}</span>
       <span className="compare-values mono">
         {after === undefined ? (
@@ -189,7 +248,7 @@ function Compare({ label, before, after, tone }: { label: string; before: string
             <span className="compare-before">{before}</span>
             <span aria-hidden="true" className="compare-arrow">→</span>
             <span className="sr-only">to</span>
-            <b className={tone ? `tone-${tone}` : ''}>{after}</b>
+            <b className={tone ? `tone-${tone}` : ''}>{afterNode ?? after}</b>
           </>
         )}
       </span>

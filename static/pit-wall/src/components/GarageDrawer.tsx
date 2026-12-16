@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { buildGarage } from '@domain/garage';
 import type { CarTelemetry, CutGain, RadioCall } from '@domain/types';
 import type { CarTrend } from '@domain/trends';
-import { inForge, openInJira } from '../api';
+import { asPitWallError, boxEpic, inForge, openInJira, type BoxOutcome } from '../api';
+import { FAILURE_COPY } from '@domain/failure';
 import { CarAvatar } from './RaceCar';
 import { TelemetryTrace } from './TimingTower';
 import { useDialog } from './useDialog';
@@ -16,7 +17,7 @@ const CALL_WORD = { box: 'Box', warning: 'Watch', info: 'Radio' } as const;
  * The garage: one epic opened up beside the wall. What colour it is and why,
  * where the tyre wear comes from, what to do, and a way into the work in Jira.
  */
-export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, onSimulateCut, onClose }: {
+export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, onSimulateCut, onClose, demo = false, onBoxed }: {
   car: CarTelemetry;
   trend?: CarTrend;
   gain?: CutGain;
@@ -27,6 +28,10 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
   canSimulate: boolean;
   onSimulateCut: (epicKey: string) => void;
   onClose: () => void;
+  /** Demo race: no Jira links (the DEMO keys don't exist), and boxing only previews. */
+  demo?: boolean;
+  /** After a confirmed box: the wall shows a toast (with undo) and reloads. */
+  onBoxed?: (outcome: BoxOutcome) => void;
 }) {
   const dialog = useDialog<HTMLElement>(onClose);
   const g = useMemo(() => buildGarage(car, gain, elapsed), [car, gain, elapsed]);
@@ -104,13 +109,15 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
           {g.actions.map((a) => <li key={a}>{a}</li>)}
         </ol>
 
+        <BoxEpic epicKey={car.epicKey} primary={car.state === 'red'} onBoxed={(o) => { onBoxed?.(o); onClose(); }} />
+
         <div className="garage-buttons">
           {canSimulate && car.state !== 'green' && (
-            <button type="button" className="primary-btn" onClick={() => { onSimulateCut(car.epicKey); onClose(); }}>
+            <button type="button" className="ghost-btn" onClick={() => { onSimulateCut(car.epicKey); onClose(); }}>
               Simulate the cut
             </button>
           )}
-          {g.links && (
+          {g.links && !demo && (
             <>
               <button type="button" className="ghost-btn" disabled={!inForge} onClick={() => open(g.links!.openWork)}
                 title={inForge ? undefined : 'Opens in Jira when the app runs inside Jira'}>
@@ -123,7 +130,7 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
             </>
           )}
         </div>
-        {!inForge && <p className="form-hint">Mock mode: the Jira links work inside Jira.</p>}
+        {!inForge && !demo && <p className="form-hint">Mock mode: the Jira links work inside Jira.</p>}
         {linkError && <p className="form-hint tone-warn" role="alert">Jira didn’t open the link. Try again from the epic.</p>}
 
         {calls.length > 0 && (
@@ -142,6 +149,73 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
 
         <div className="garage-trace"><TelemetryTrace car={car} trend={trend} /></div>
       </section>
+    </div>
+  );
+}
+
+type BoxStep =
+  | { step: 'idle' }
+  | { step: 'loading' }
+  | { step: 'confirm'; preview: Extract<BoxOutcome, { status: 'needs_confirmation' }> }
+  | { step: 'working'; preview: Extract<BoxOutcome, { status: 'needs_confirmation' }> }
+  | { step: 'message'; text: string };
+
+/**
+ * "Box this epic": move its open work in the current sprint to the next sprint.
+ * Two clicks on purpose: the first only previews what will move, the second
+ * (Confirm) makes the change, as the user, with Jira's own permissions.
+ */
+function BoxEpic({ epicKey, primary, onBoxed }: { epicKey: string; primary: boolean; onBoxed: (o: BoxOutcome) => void }) {
+  const [s, set] = useState<BoxStep>({ step: 'idle' });
+  const fail = (e: unknown) => {
+    const err = asPitWallError(e);
+    set({ step: 'message', text: err.code === 'invalid_input' ? err.message : FAILURE_COPY[err.code].hint });
+  };
+
+  const preview = () => {
+    set({ step: 'loading' });
+    boxEpic(epicKey)
+      .then((o) => {
+        if (o.status === 'needs_confirmation') set({ step: 'confirm', preview: o });
+        else if (o.status === 'invalid') set({ step: 'message', text: o.reason });
+        else onBoxed(o);
+      })
+      .catch(fail);
+  };
+  const confirm = (p: Extract<BoxOutcome, { status: 'needs_confirmation' }>) => {
+    set({ step: 'working', preview: p });
+    boxEpic(epicKey, p.confirmationCode)
+      .then((o) => {
+        if (o.status === 'needs_confirmation') set({ step: 'confirm', preview: o }); // something changed: confirm again
+        else if (o.status === 'invalid') set({ step: 'message', text: o.reason });
+        else onBoxed(o);
+      })
+      .catch(fail);
+  };
+
+  if (s.step === 'confirm' || s.step === 'working') {
+    const p = s.preview;
+    return (
+      <div className="box-confirm" role="group" aria-labelledby="box-confirm-title">
+        <span id="box-confirm-title" className="micro">Confirm the box</span>
+        <p className="box-summary">{p.summary}</p>
+        {p.demo && <p className="form-hint">Demo race: you'll see the result, but nothing changes in Jira.</p>}
+        <div className="garage-buttons">
+          <button type="button" className="primary-btn alert-btn" onClick={() => confirm(p)} disabled={s.step === 'working'} autoFocus>
+            {s.step === 'working' ? 'Boxing…' : `Box ${p.items ?? ''} ${p.items === 1 ? 'item' : 'items'}`.replace('  ', ' ')}
+          </button>
+          <button type="button" className="ghost-btn" onClick={() => set({ step: 'idle' })} disabled={s.step === 'working'}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="box-row">
+      <button type="button" className={primary ? 'primary-btn alert-btn' : 'ghost-btn'} onClick={preview} disabled={s.step === 'loading'}>
+        {s.step === 'loading' ? 'Checking the sprint…' : 'Box this epic → next sprint'}
+      </button>
+      {s.step === 'message' && <p className="form-hint tone-warn" role="alert">{s.text}</p>}
+      {s.step === 'idle' && <p className="form-hint">Moves its open work out of this sprint. You'll see exactly what moves before anything changes.</p>}
     </div>
   );
 }
