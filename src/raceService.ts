@@ -1,11 +1,14 @@
 import { weeklyScopeGrowth, weeklyThroughputSamples } from './domain/forecast';
 import { resolveRaceStart } from './domain/config';
 import { assembleRaceState } from './domain/race';
-import { simulateStrategy } from './domain/strategy';
+import { simulateStrategy, type StrategyContext } from './domain/strategy';
+import { findStrategy, type OptimiserResult } from './domain/optimiser';
 import { riskScore } from './domain/telemetry';
-import type { RaceState, StrategyResult, StrategyScenario, WorkItem } from './domain/types';
+import type { RaceState, StrategyResult, StrategyScenario, TelemetrySnapshot, WorkItem } from './domain/types';
 import { fetchActiveSprint, fetchEpics, fetchWorkItems } from './jira/client';
-import { getRaceConfig } from './storage/snapshots';
+import { buildDemoRace, demoSnapshots, demoStrategyContext, DEMO_PROJECT } from './domain/demoRace';
+import { mergeSnapshots, rebuildSnapshots } from './domain/history';
+import { getDemoMode, getRaceConfig, getRecentSnapshots } from './storage/snapshots';
 
 /**
  * Orchestration: Jira -> domain -> RaceState. The single entry point used by the
@@ -36,7 +39,22 @@ export async function loadRace(projectKey: string, as: Requester = 'user') {
   return { config, epics, items, throughput, now };
 }
 
+/**
+ * True when this project shows the demo race: the DEMO project itself, or a
+ * project someone switched to demo mode. Only ever for people (as 'user'): the
+ * scheduled snapshot runs as the app and always reads real Jira data.
+ */
+export async function isDemo(projectKey: string, as: Requester = 'user'): Promise<boolean> {
+  if (as !== 'user') return false;
+  if (projectKey === DEMO_PROJECT) return true;
+  return getDemoMode(projectKey).catch((err) => {
+    console.error(`Demo flag ${projectKey}: read failed, using live data`, err);
+    return false;
+  });
+}
+
 export async function getRaceState(projectKey: string, as: Requester = 'user'): Promise<RaceState> {
+  if (await isDemo(projectKey, as)) return buildDemoRace(projectKey);
   // The sprint doesn't depend on the race setup, so it loads alongside everything else.
   const [{ config, epics, items, throughput, now }, sprint] = await Promise.all([
     loadRace(projectKey, as),
@@ -61,20 +79,47 @@ export async function getRiskRadar(projectKey: string, as: Requester = 'user') {
     .sort((a, b) => b.riskScore - a.riskScore);
 }
 
+/** The inputs every strategy call simulates from: the demo race, or the project's live work. */
+export async function strategyContext(projectKey: string, as: Requester = 'user'): Promise<StrategyContext> {
+  if (await isDemo(projectKey, as)) return demoStrategyContext(projectKey);
+  const { config, items, throughput, now } = await loadRace(projectKey, as);
+  return {
+    items,
+    weeklyThroughput: throughput,
+    weeklyScopeGrowth: scopeGrowth(items, config.raceStart, config.throughputWeeks, now),
+    startDate: now.toISOString(),
+    targetDate: config.targetDate,
+  };
+}
+
 export async function runStrategy(
   projectKey: string,
   scenario: StrategyScenario,
   as: Requester = 'user',
 ): Promise<StrategyResult> {
-  const { config, items, throughput, now } = await loadRace(projectKey, as);
-  return simulateStrategy(
-    {
-      items,
-      weeklyThroughput: throughput,
-      weeklyScopeGrowth: scopeGrowth(items, config.raceStart, config.throughputWeeks, now),
-      startDate: now.toISOString(),
-      targetDate: config.targetDate,
-    },
-    scenario,
-  );
+  return simulateStrategy(await strategyContext(projectKey, as), scenario);
+}
+
+/** The cheapest strategy call that makes the target date likely (domain/optimiser). */
+export async function findRaceStrategy(projectKey: string, as: Requester = 'user'): Promise<OptimiserResult> {
+  return findStrategy(await strategyContext(projectKey, as));
+}
+
+/**
+ * Two weeks of daily telemetry for trends and replay. Stored snapshots win; days
+ * without one are rebuilt from the issues' created and resolved dates, so a fresh
+ * install replays its recent history on the first open.
+ */
+export async function getHistory(projectKey: string): Promise<TelemetrySnapshot[]> {
+  if (await isDemo(projectKey)) return demoSnapshots(projectKey);
+  const [stored, race] = await Promise.all([getRecentSnapshots(projectKey), loadRace(projectKey)]);
+  const rebuilt = rebuildSnapshots({
+    projectKey,
+    epics: race.epics,
+    items: race.items,
+    raceStart: race.config.raceStart,
+    targetDate: race.config.targetDate,
+    now: race.now,
+  });
+  return mergeSnapshots(stored, rebuilt);
 }

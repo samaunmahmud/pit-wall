@@ -134,6 +134,7 @@ describe('no finish in sight: every surface', () => {
 vi.mock('../src/raceService', () => ({
   getRaceState: async () => state,
   getRiskRadar: async () => state.cars,
+  isDemo: async () => false,
   runStrategy: async () => simulateStrategy(mockStrategyContext(NOW, undefined, 'no_finish'), { cutEpics: ['PIT-1'] }),
 }));
 

@@ -15,6 +15,7 @@ export type Snapshot = TelemetrySnapshot;
 const snapKey = (projectKey: string, date: string) => `snap:${projectKey}:${date}`;
 const configKey = (projectKey: string) => `config:${projectKey}`;
 const TRACKED = 'tracked-projects';
+const demoKey = (projectKey: string) => `demo:${projectKey}`;
 
 export async function saveSnapshot(s: Snapshot): Promise<void> {
   await kvs.set(snapKey(s.projectKey, s.date), s);
@@ -51,4 +52,14 @@ export async function trackProject(projectKey: string): Promise<void> {
 export async function getTrackedProjects(): Promise<string[]> {
   const stored = await kvs.get(TRACKED);
   return Array.isArray(stored) ? stored.filter(isProjectKey) : [];
+}
+
+/** Demo mode for a project: the pit wall and the race engineer show the built-in demo race. */
+export async function getDemoMode(projectKey: string): Promise<boolean> {
+  return (await kvs.get(demoKey(projectKey))) === true;
+}
+
+export async function setDemoMode(projectKey: string, on: boolean): Promise<void> {
+  if (on) await kvs.set(demoKey(projectKey), true);
+  else await kvs.delete(demoKey(projectKey));
 }

@@ -79,7 +79,7 @@ vi.mock('../src/jira/client', async () => {
   return { ...actual, ...jira };
 });
 vi.mock('../src/storage/snapshots', () => ({}));
-vi.mock('../src/raceService', () => ({}));
+vi.mock('../src/raceService', () => ({ isDemo: async () => false }));
 
 const { JiraRequestError } = await import('../src/jira/client');
 const { moveToNextSprintAction } = await import('../src/actions/rovoActions');

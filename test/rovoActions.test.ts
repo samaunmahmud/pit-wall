@@ -6,7 +6,7 @@ vi.mock('../src/raceService', async () => {
   const fail = async () => {
     throw new JiraRequestError(400, 'permission_denied', "The value 'PIT' does not exist for the field 'project'.");
   };
-  return { getRaceState: fail, getRiskRadar: fail, runStrategy: fail };
+  return { getRaceState: fail, getRiskRadar: fail, runStrategy: fail, isDemo: async () => false };
 });
 
 const { draftUpdateAction, forecastAction, riskAction, simulateAction } = await import('../src/actions/rovoActions');

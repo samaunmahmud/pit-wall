@@ -4,8 +4,9 @@ import type { Failure, Result } from '../domain/failure';
 import type { RaceConfig } from '../domain/types';
 import { JiraRequestError, fetchFirstCreated } from '../jira/client';
 import { writeRaceReport } from '../llm/raceEngineer';
-import { getRaceState, runStrategy } from '../raceService';
-import { getRaceConfig, getRecentSnapshots, saveRaceConfig, trackProject } from '../storage/snapshots';
+import { findRaceStrategy, getHistory, getRaceState, runStrategy } from '../raceService';
+import { boxEpic, undoBox } from '../changes';
+import { getRaceConfig, saveRaceConfig, setDemoMode, trackProject } from '../storage/snapshots';
 
 const resolver = new Resolver();
 
@@ -52,8 +53,22 @@ define('getRaceState', async ({ payload, context }) => {
 
 /** Daily history for sparklines. The UI joins it with the cars it already has (domain/trends). */
 define('getSnapshots', async ({ payload, context }) => {
-  return getRecentSnapshots(projectKeyFrom(context, payload));
+  return getHistory(projectKeyFrom(context, payload));
 });
+
+/** Switch the built-in demo race on or off for this project; returns the new race. */
+define('setDemo', async ({ payload, context }) => {
+  const projectKey = projectKeyFrom(context, payload);
+  await setDemoMode(projectKey, payload?.on === true);
+  return getRaceState(projectKey);
+});
+
+/** Box an epic from its garage drawer: preview without a code, move with it (demo: never writes). */
+define('boxEpic', async ({ payload }) => boxEpic(payload?.epicKey, payload?.confirmationCode));
+
+define('undoBox', async ({ payload }) => undoBox(payload?.moves));
+
+define('findStrategy', async ({ payload, context }) => findRaceStrategy(projectKeyFrom(context, payload)));
 
 define('simulate', async ({ payload, context }) => {
   return runStrategy(projectKeyFrom(context, payload), {
@@ -70,7 +85,8 @@ async function withRaceStart(config: RaceConfig): Promise<RaceConfig> {
 }
 
 define('getConfig', async ({ payload, context }) => {
-  return withRaceStart(await getRaceConfig(projectKeyFrom(context, payload)));
+  const projectKey = projectKeyFrom(context, payload);
+  return withRaceStart(await getRaceConfig(projectKey));
 });
 
 define('saveConfig', async ({ payload, context }) => {

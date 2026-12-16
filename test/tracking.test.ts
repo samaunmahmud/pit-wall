@@ -48,7 +48,7 @@ vi.mock('@forge/resolver', () => ({
     }
   },
 }));
-vi.mock('../src/raceService', () => ({ getRaceState, runStrategy: vi.fn() }));
+vi.mock('../src/raceService', () => ({ getRaceState, runStrategy: vi.fn(), isDemo: async () => false }));
 vi.mock('../src/llm/raceEngineer', () => ({ writeRaceReport: vi.fn() }));
 vi.mock('../src/storage/snapshots', () => ({
   getRaceConfig: vi.fn(),

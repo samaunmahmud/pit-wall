@@ -140,7 +140,7 @@ export interface RaceState {
   cutGains: CutGain[];
   /** The plan line the ghost car drives. Optional so older payloads still parse. */
   plan?: RacePlan;
-  source: 'live' | 'mock';
+  source: 'live' | 'mock' | 'demo';
 }
 
 /** Where an on-plan epic would be by now: a straight line from race start to target. */

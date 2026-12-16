@@ -13,7 +13,7 @@ vi.mock('../src/jira/client', async () => {
   return { ...actual, ...jira };
 });
 vi.mock('../src/storage/snapshots', () => storage);
-vi.mock('../src/raceService', () => ({}));
+vi.mock('../src/raceService', () => ({ isDemo: async () => false }));
 
 const { JiraRequestError } = await import('../src/jira/client');
 const { commentAction, flagBlockedAction } = await import('../src/actions/rovoActions');
@@ -96,5 +96,19 @@ describe('comment-on-issue', () => {
     const preview = (await commentAction({ issueKey: 'PIT-7', comment: 'Hi' })) as { confirmationCode: string };
     const res = await commentAction({ issueKey: 'PIT-7', comment: 'Hi', confirmationCode: preview.confirmationCode });
     expect(res).toMatchObject({ error: { code: 'not_found' } });
+  });
+});
+
+describe('demo keys', () => {
+  it('a DEMO issue goes through the preview and confirm steps but nothing is written', async () => {
+    const preview = (await commentAction({ issueKey: 'DEMO-104', comment: 'Waiting on the API.' })) as { confirmationCode: string };
+    expect(preview).toMatchObject({ status: 'needs_confirmation', demo: true });
+    const res = await commentAction({ issueKey: 'DEMO-104', comment: 'Waiting on the API.', confirmationCode: preview.confirmationCode });
+    expect(res).toMatchObject({ status: 'demo' });
+    expect(jira.addIssueComment).not.toHaveBeenCalled();
+    const flag = (await flagBlockedAction({ issueKey: 'DEMO-104' })) as { confirmationCode: string };
+    await flagBlockedAction({ issueKey: 'DEMO-104', confirmationCode: flag.confirmationCode });
+    expect(jira.addIssueLabel).not.toHaveBeenCalled();
+    expect(storage.getRaceConfig).not.toHaveBeenCalled();
   });
 });
