@@ -51,38 +51,57 @@ export function monteCarloForecast(input: ForecastInput): ForecastResult {
   const inputs = { horizonWeeks: maxWeeks, meanWeeklyThroughput, weeklyScopeGrowth: growth };
 
   if (input.remaining <= 0) {
-    return { trials, p50Weeks: 0, p85Weeks: 0, p95Weeks: 0, histogram: { 0: trials }, dnfRate: 0, ...inputs };
+    return {
+      trials, p50Weeks: 0, p85Weeks: 0, p95Weeks: 0, p50Days: 0, p85Days: 0, p95Days: 0,
+      histogram: { 0: trials }, dayHistogram: { 0: trials }, dnfRate: 0, ...inputs,
+    };
   }
+  const dayHistogram: Record<number, number> = {};
+  const dayOutcomes: number[] = [];
 
   const canProgress = capacity > 0 && samples.some((s) => s > 0);
 
   for (let i = 0; i < trials; i++) {
     let remaining = input.remaining;
     let week = 0;
+    let lastWeekShare = 1;
     if (canProgress && samples.length > 0) {
       while (remaining > 0 && week < maxWeeks) {
         week++;
         const sampled = samples[Math.floor(rng() * samples.length)]!;
-        remaining -= stochasticRound(sampled * capacity, rng);
+        const closed = stochasticRound(sampled * capacity, rng);
+        // The finishing week rarely needs all seven days: the share of that week's
+        // throughput the last items needed says which day the race ends on.
+        lastWeekShare = closed > 0 ? Math.min(1, remaining / closed) : 1;
+        remaining -= closed;
         if (remaining > 0) remaining += stochasticRound(growth, rng);
       }
     }
     if (remaining > 0) {
       dnf++;
       outcomes.push(maxWeeks + 1);
+      dayOutcomes.push(maxWeeks * 7 + 1);
     } else {
       outcomes.push(week);
       histogram[week] = (histogram[week] ?? 0) + 1;
+      const day = week === 0 ? 0 : (week - 1) * 7 + Math.max(1, Math.ceil(lastWeekShare * 7));
+      dayOutcomes.push(day);
+      dayHistogram[day] = (dayHistogram[day] ?? 0) + 1;
     }
   }
 
   outcomes.sort((a, b) => a - b);
+  dayOutcomes.sort((a, b) => a - b);
   return {
     trials,
     p50Weeks: percentile(outcomes, 0.5),
     p85Weeks: percentile(outcomes, 0.85),
     p95Weeks: percentile(outcomes, 0.95),
+    p50Days: percentile(dayOutcomes, 0.5),
+    p85Days: percentile(dayOutcomes, 0.85),
+    p95Days: percentile(dayOutcomes, 0.95),
     histogram,
+    dayHistogram,
     dnfRate: dnf / trials,
     ...inputs,
   };
@@ -104,13 +123,13 @@ export function toDatedForecast(
   targetDate?: string,
 ): DatedForecast {
   // A percentile past the horizon is a race that never finished: no date, ever.
-  const dateAt = (weeks: number) => (weeks > result.horizonWeeks ? null : addDays(startDate, weeks * 7));
+  const dateAt = (days: number) => (days > result.horizonWeeks * 7 ? null : addDays(startDate, days));
   const dated: DatedForecast = {
     ...result,
     startDate: startDate.slice(0, 10),
-    p50Date: dateAt(result.p50Weeks),
-    p85Date: dateAt(result.p85Weeks),
-    p95Date: dateAt(result.p95Weeks),
+    p50Date: dateAt(result.p50Days),
+    p85Date: dateAt(result.p85Days),
+    p95Date: dateAt(result.p95Days),
     finishInSight: result.dnfRate <= NO_FINISH_DNF_SHARE,
   };
   if (targetDate) {
@@ -118,10 +137,9 @@ export function toDatedForecast(
     // time of day, so the on-time cut must too, or a target week would count as late
     // after midday and on time before it.
     const daysToTarget = (Date.parse(targetDate.slice(0, 10)) - Date.parse(startDate.slice(0, 10))) / DAY_MS;
-    const weeksAvailable = Math.floor(daysToTarget / 7);
     let onTime = 0;
-    for (const [weeks, count] of Object.entries(result.histogram)) {
-      if (Number(weeks) <= weeksAvailable) onTime += count;
+    for (const [days, count] of Object.entries(result.dayHistogram)) {
+      if (Number(days) <= daysToTarget) onTime += count;
     }
     dated.targetDate = targetDate.slice(0, 10);
     dated.onTimeProbability = result.trials > 0 ? onTime / result.trials : 0;

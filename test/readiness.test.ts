@@ -81,7 +81,7 @@ describe('assessRace', () => {
 
 describe('radio with an unreliable forecast', () => {
   const forecast = {
-    trials: 100, p50Weeks: 105, p85Weeks: 105, p95Weeks: 105, histogram: {}, dnfRate: 1,
+    trials: 100, p50Weeks: 105, p85Weeks: 105, p95Weeks: 105, p50Days: 729, p85Days: 729, p95Days: 729, histogram: {}, dayHistogram: {}, dnfRate: 1,
     startDate: '2026-11-08', p50Date: null, p85Date: null, p95Date: null,
     finishInSight: false, horizonWeeks: 104, meanWeeklyThroughput: 0, weeklyScopeGrowth: 0,
     targetDate: '2026-12-20', onTimeProbability: 0,

@@ -78,8 +78,14 @@ export interface ForecastResult {
   p50Weeks: number;
   p85Weeks: number;
   p95Weeks: number;
-  /** Histogram: weeks -> count of trials finishing in that week. */
+  /** Days to finish at each percentile: the finishing week resolved to the day its last items needed. */
+  p50Days: number;
+  p85Days: number;
+  p95Days: number;
+  /** Histogram: weeks -> count of trials finishing in that week (the hero chart's bars). */
   histogram: Record<number, number>;
+  /** Days -> count of trials finishing that day; on-time % and the percentile dates use this. */
+  dayHistogram: Record<number, number>;
   /** Share of trials that never finished within maxWeeks. */
   dnfRate: number;
   /** Weeks simulated before a trial counts as never finishing. */

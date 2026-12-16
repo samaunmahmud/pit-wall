@@ -11,7 +11,11 @@ const forecast = (over: Partial<DatedForecast> = {}): DatedForecast => ({
   p50Weeks: 6,
   p85Weeks: 9,
   p95Weeks: 11,
+  p50Days: 42,
+  p85Days: 63,
+  p95Days: 77,
   histogram: {},
+  dayHistogram: {},
   dnfRate: 0,
   startDate: '2026-11-14',
   p50Date: '2027-01-02',
@@ -179,7 +183,8 @@ describe('radioFeed', () => {
 });
 
 describe('finishOdds', () => {
-  const f = forecast({ histogram: { 3: 1000, 5: 4000, 9: 4500 }, trials: 10000, dnfRate: 0.05 });
+  // Races finish on a day inside their week: day 19 is in week 3, day 33 in week 5, day 60 in week 9.
+  const f = forecast({ histogram: { 3: 1000, 5: 4000, 9: 4500 }, dayHistogram: { 19: 1000, 33: 4000, 60: 4500 }, trials: 10000, dnfRate: 0.05 });
   it('adds up races finished by the end of the week', () => {
     expect(finishOdds(f, 2).chance).toBe(0);
     expect(finishOdds(f, 3).chance).toBe(0.1);

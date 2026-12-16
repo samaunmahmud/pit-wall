@@ -25,11 +25,11 @@ function items(epic: string, open: number, done = 0): WorkItem[] {
 const ctx = (all: WorkItem[]) => ({ items: all, weeklyThroughput: [5, 4, 6, 5], weeklyScopeGrowth: 0, startDate: START });
 
 describe('epicCutGains', () => {
-  it('gives the biggest epic the biggest gain, in whole weeks', () => {
+  it('gives the biggest epic the biggest gain, in days', () => {
     const gains = epicCutGains(ctx([...items('A', 30), ...items('B', 5), ...items('C', 1)]), ['A', 'B', 'C']);
     expect(gains.map((g) => g.epicKey)).toEqual(['A', 'B', 'C']);
     expect(gains[0]!.daysGainedP85).toBeGreaterThan(gains[2]!.daysGainedP85);
-    for (const g of gains) expect(g.daysGainedP85 % 7).toBe(0);
+    for (const g of gains) expect(Number.isInteger(g.daysGainedP85)).toBe(true);
     expect(gains[0]!.openItems).toBe(30);
   });
 

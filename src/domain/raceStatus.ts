@@ -217,7 +217,7 @@ export interface FinishOdds {
 export function finishOdds(forecast: DatedForecast, week: number): FinishOdds {
   const w = Math.max(0, Math.floor(week));
   let finished = 0;
-  for (const [k, c] of Object.entries(forecast.histogram)) if (Number(k) <= w) finished += c;
+  for (const [k, c] of Object.entries(forecast.dayHistogram ?? {})) if (Number(k) <= w * 7) finished += c;
   return {
     week: w,
     date: addDays(forecast.startDate, w * 7),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   SCOPE_GROWTH_DAMPING,
   monteCarloForecast,
   raceStartCutoff,
@@ -189,5 +190,26 @@ describe('weeklyThroughputSamples', () => {
 
   it('is empty, not a fake zero week, for a project under two days old', () => {
     expect(weeklyThroughputSamples([], ['2026-12-01T20:00:00Z'], 12, now)).toEqual([]);
+  });
+});
+
+describe('finish resolved to the day', () => {
+  const run = () => monteCarloForecast({ weeklyThroughput: [8, 12, 10, 14, 9], remaining: 45 });
+
+  it('puts every finish inside its week, and percentile days inside percentile weeks', () => {
+    const f = run();
+    for (const [day, count] of Object.entries(f.dayHistogram)) {
+      expect(count).toBeGreaterThan(0);
+      expect(Number(day)).toBeGreaterThan(0);
+    }
+    expect(Math.ceil(f.p50Days / 7)).toBe(f.p50Weeks);
+    expect(Math.ceil(f.p85Days / 7)).toBe(f.p85Weeks);
+  });
+
+  it('gives an on-time chance that rises day by day, with values between the weekly steps', () => {
+    const f = run();
+    const chances = Array.from({ length: 50 }, (_, d) => toDatedForecast(f, '2026-12-16', addDays('2026-12-16', d)).onTimeProbability!);
+    for (let i = 1; i < chances.length; i++) expect(chances[i]!).toBeGreaterThanOrEqual(chances[i - 1]!);
+    expect(chances.some((c) => c > 0.3 && c < 0.7)).toBe(true);
   });
 });

@@ -60,7 +60,7 @@ export function simulateStrategy(ctx: StrategyContext, scenario: StrategyScenari
  * For every epic with open work: how many days the P85 finish moves earlier if that
  * epic alone is boxed (cut). One extra simulation per epic, all on the same seed as
  * the baseline, so the differences come from the cut and not from sampling noise.
- * The forecast steps in whole weeks, so gains are multiples of 7 days; 0 is honest
+ * Gains are in days (the finishing week is resolved to the day); 0 is honest
  * "not enough to move the date". Sorted by days gained, then open items, then key.
  */
 export function epicCutGains(
@@ -72,8 +72,8 @@ export function epicCutGains(
   const run = (remaining: number) =>
     monteCarloForecast({ weeklyThroughput: ctx.weeklyThroughput, remaining, weeklyScopeGrowth: ctx.weeklyScopeGrowth, seed });
   const base = run(open.length);
-  const baseWeeks = base.p85Weeks;
-  const baseInSight = baseWeeks <= base.horizonWeeks;
+  const baseDays = base.p85Days;
+  const baseInSight = base.p85Weeks <= base.horizonWeeks;
   const gains: CutGain[] = [];
   for (const epicKey of new Set(epicKeys)) {
     const openItems = open.filter((i) => i.epicKey === epicKey).length;
@@ -84,7 +84,7 @@ export function epicCutGains(
       gains.push({ epicKey, openItems, daysGainedP85: 0, ...(cut.p85Weeks <= cut.horizonWeeks ? { restoresFinish: true as const } : {}) });
       continue;
     }
-    gains.push({ epicKey, openItems, daysGainedP85: Math.max(0, (baseWeeks - cut.p85Weeks) * 7) });
+    gains.push({ epicKey, openItems, daysGainedP85: Math.max(0, baseDays - cut.p85Days) });
   }
   return gains.sort((a, b) => Number(!!b.restoresFinish) - Number(!!a.restoresFinish) || b.daysGainedP85 - a.daysGainedP85 || b.openItems - a.openItems || a.epicKey.localeCompare(b.epicKey));
 }
