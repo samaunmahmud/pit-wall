@@ -54,7 +54,7 @@ describe('toWorkItem', () => {
       reopenCount: 0,
       assigneeId: 'abc',
     });
-    expect(report).toEqual({ ...emptyReport(), issues: 1 });
+    expect(report).toEqual({ ...emptyReport(), issues: 1, assigned: 1 });
   });
 
   it('survives an issue with almost no fields', () => {

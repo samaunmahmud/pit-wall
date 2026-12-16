@@ -37,6 +37,8 @@ export interface MappingReport {
   blocked: number;
   reopened: number;
   noChangelog: number;
+  /** Issues with an assignee id: proves assignees arrive with read:jira-work alone. */
+  assigned: number;
 }
 
 export const emptyReport = (): MappingReport => ({
@@ -48,6 +50,7 @@ export const emptyReport = (): MappingReport => ({
   blocked: 0,
   reopened: 0,
   noChangelog: 0,
+  assigned: 0,
 });
 
 const DONE_NAME = /done|closed|resolved/i;
@@ -153,6 +156,7 @@ export function toWorkItem(
   if (blocked) report.blocked++;
   const reopens = reopenCount(raw);
   if (reopens > 0) report.reopened++;
+  if (f.assignee?.accountId) report.assigned++;
 
   return {
     key: raw.key,
