@@ -153,7 +153,7 @@ export default function App() {
     if (a === 'help') return setKeysOpen(true);
     if (a === 'refresh') return load();
     if (!race) return;
-    if (a === 'setup') return setSetupOpen(true);
+    if (a === 'setup') return race.source === 'demo' ? undefined : setSetupOpen(true);
     if (a === 'debrief') return setDebriefOpen(true);
     if (a === 'replay') {
       if (frames.length < 2) return;

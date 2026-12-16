@@ -119,6 +119,9 @@ export async function findRaceStrategy(projectKey: string, as: Requester = 'user
   );
 }
 
+/** Stored snapshot days that make rebuilding the rest from Jira not worth a second load. */
+const HISTORY_COVERED_DAYS = 10;
+
 /**
  * Two weeks of daily telemetry for trends and replay. Stored snapshots win; days
  * without one are rebuilt from the issues' created and resolved dates, so a fresh
@@ -126,7 +129,10 @@ export async function findRaceStrategy(projectKey: string, as: Requester = 'user
  */
 export async function getHistory(projectKey: string): Promise<TelemetrySnapshot[]> {
   if (await isDemo(projectKey)) return demoSnapshots(projectKey);
-  const [stored, race] = await Promise.all([getRecentSnapshots(projectKey), loadRace(projectKey)]);
+  const stored = await getRecentSnapshots(projectKey);
+  // A project the daily job has covered needs no second pass over Jira (the slow part on big projects).
+  if (stored.length >= HISTORY_COVERED_DAYS) return stored;
+  const race = await loadRace(projectKey);
   const rebuilt = rebuildSnapshots({
     projectKey,
     epics: race.epics,

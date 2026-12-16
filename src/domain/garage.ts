@@ -127,7 +127,7 @@ export function buildGarage(car: CarTelemetry, gain?: CutGain, elapsed?: number)
       level: gaugeLevel(car.engineTemp, L.engineTemp),
       title: 'Engine temp',
       value: String(car.engineTemp),
-      detail: 'Work in progress per person on the epic and how bunched the open work is. Team-level, never per person.',
+      detail: 'How much of the epic is started at once, and how bunched the open work is. Team-level, never per person.',
     },
   ];
   // A factor never reads worse than its car, the same rule as the tower gauges vs their row.
