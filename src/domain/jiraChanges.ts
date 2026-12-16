@@ -9,7 +9,7 @@
  * skip, and stops the content changing between preview and write.
  */
 
-export type ChangeKind = 'flag_blocked' | 'comment' | 'move_to_sprint';
+export type ChangeKind = 'flag_blocked' | 'comment' | 'move_to_sprint' | 'box_epic';
 
 export interface PlannedChange {
   kind: ChangeKind;
@@ -21,6 +21,8 @@ export interface PlannedChange {
   /** move_to_sprint: the target sprint. */
   sprintId?: number;
   sprintName?: string;
+  /** box_epic: the epic's open items in the current sprint that move, and where each came from (for undo). */
+  moves?: SprintMove[];
   /** One plain sentence describing the change, for the user to confirm. */
   summary: string;
   confirmationCode: string;
@@ -155,6 +157,58 @@ export function planMoveToNextSprint(rawIssueKey: unknown, next: FutureSprint | 
       confirmationCode: codeFor(['move_to_sprint', issueKey, String(next.id)]),
     },
   };
+}
+
+/** One open item of a boxed epic, and the active sprint it sits in now. */
+export interface SprintMove {
+  issueKey: string;
+  fromSprintId: number;
+}
+
+/** The agile API moves at most 50 issues per call; boxing more than that is split by the caller. */
+export const SPRINT_MOVE_BATCH = 50;
+
+/**
+ * Box an epic: move its open items out of the current sprint into the next one,
+ * so the team stops spending this sprint on it. The code covers the epic, the
+ * exact items and the target sprint, so anything changing in between needs a
+ * fresh confirmation.
+ */
+export function planBoxEpic(rawEpicKey: unknown, moves: SprintMove[], next: FutureSprint | null): PlanResult {
+  const epicKey = normalizeIssueKey(rawEpicKey);
+  if (!epicKey) return { ok: false, reason: 'That is not a Jira issue key (expected something like PIT-12).' };
+  if (moves.length === 0) {
+    return { ok: false, reason: `No open work from ${epicKey} is in the current sprint, so there is nothing to move.` };
+  }
+  if (!next) {
+    return { ok: false, reason: 'This project has no upcoming sprint to move the work into. Create one in the board backlog first.' };
+  }
+  const sorted = [...moves].sort((a, b) => a.issueKey.localeCompare(b.issueKey, 'en', { numeric: true }));
+  const n = sorted.length;
+  return {
+    ok: true,
+    change: {
+      kind: 'box_epic',
+      issueKey: epicKey,
+      sprintId: next.id,
+      sprintName: next.name,
+      moves: sorted,
+      summary: `Move ${n} open ${n === 1 ? 'item' : 'items'} of ${epicKey} from the current sprint into "${next.name}".`,
+      confirmationCode: codeFor(['box_epic', epicKey, String(next.id), ...sorted.map((m) => m.issueKey)]),
+    },
+  };
+}
+
+/** Undo for a box: the same items back into the sprints they came from, grouped per sprint. */
+export function undoGroups(moves: SprintMove[]): { sprintId: number; issueKeys: string[] }[] {
+  const by = new Map<number, string[]>();
+  for (const m of moves) {
+    const key = normalizeIssueKey(m?.issueKey);
+    const id = Number(m?.fromSprintId);
+    if (!key || !Number.isInteger(id) || id <= 0) continue;
+    by.set(id, [...(by.get(id) ?? []), key]);
+  }
+  return [...by.entries()].map(([sprintId, issueKeys]) => ({ sprintId, issueKeys }));
 }
 
 /** True only when the caller echoed this exact plan's code. */

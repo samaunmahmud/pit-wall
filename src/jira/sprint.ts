@@ -150,3 +150,19 @@ export function toFutureSprints(pages: unknown[]): FutureSprint[] {
   }
   return out;
 }
+
+/**
+ * The open items of an epic that sit in an active sprint, from a
+ * `parent = EPIC AND sprint in openSprints()` search: what boxing the epic moves,
+ * and the sprint each one returns to on undo. Done items never move.
+ */
+export function toSprintMoves(issues: RawSprintIssue[], fieldId: string): { issueKey: string; fromSprintId: number }[] {
+  const out: { issueKey: string; fromSprintId: number }[] = [];
+  for (const issue of issues) {
+    if (!issue?.key || statusCategoryOf(issue) === DONE) continue;
+    const active = sprintsOf(issue, fieldId).find((s) => s.state?.toLowerCase() === 'active');
+    const id = Number(active?.id);
+    if (Number.isInteger(id) && id > 0) out.push({ issueKey: issue.key, fromSprintId: id });
+  }
+  return out;
+}

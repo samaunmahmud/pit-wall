@@ -3,7 +3,7 @@ import api, { route } from '@forge/api';
 import { failureCodeFromStatus, type FailureCode } from '../domain/failure';
 import type { Epic, WorkItem } from '../domain/types';
 import type { ActiveSprint } from '../domain/qualifying';
-import { pickNextSprint, type AdfDoc, type FutureSprint } from '../domain/jiraChanges';
+import { SPRINT_MOVE_BATCH, pickNextSprint, type AdfDoc, type FutureSprint, type SprintMove } from '../domain/jiraChanges';
 import { describeReport, emptyReport, toEpic, toWorkItem, type RawIssue } from './mapping';
 import {
   describeSprintReport,
@@ -11,6 +11,7 @@ import {
   toActiveSprint,
   toFutureSprints,
   toSprintBoardIds,
+  toSprintMoves,
   type RawSprintIssue,
   type SprintReport,
 } from './sprint';
@@ -119,12 +120,31 @@ export async function fetchFirstCreated(projectKey: string, as: Requester = 'use
  * needs no Jira Software scopes. Qualifying is secondary to the race view, so
  * any failure here logs and returns null rather than failing the whole load.
  */
+async function sprintFieldId(as: Requester): Promise<string | null> {
+  const client = as === 'app' ? api.asApp() : api.asUser();
+  const res = await client.requestJira(route`/rest/api/3/field`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw await toJiraError(res);
+  return findSprintFieldId(await res.json());
+}
+
+/** An epic's open items in an active sprint, with the sprint each sits in (see toSprintMoves). */
+export async function fetchEpicSprintWork(epicKey: string): Promise<SprintMove[]> {
+  const fieldId = await sprintFieldId('user');
+  if (!fieldId) return [];
+  const issues = await searchJql<RawSprintIssue>(
+    `parent = "${epicKey}" AND statusCategory != Done AND sprint in openSprints()`,
+    'user',
+    false,
+    ['status', fieldId],
+  );
+  const moves = toSprintMoves(issues, fieldId);
+  console.log(`Jira box ${epicKey}: inSprint=${moves.length}`);
+  return moves;
+}
+
 export async function fetchActiveSprint(projectKey: string, as: Requester = 'user'): Promise<ActiveSprint | null> {
   try {
-    const client = as === 'app' ? api.asApp() : api.asUser();
-    const res = await client.requestJira(route`/rest/api/3/field`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw await toJiraError(res);
-    const fieldId = findSprintFieldId(await res.json());
+    const fieldId = await sprintFieldId(as);
     if (!fieldId) {
       console.log(`Jira sprint ${projectKey}: no Sprint field on this site`);
       return null;
@@ -217,4 +237,16 @@ export async function moveIssueToSprint(sprintId: number, issueKey: string): Pro
     body: JSON.stringify({ issues: [issueKey] }),
   });
   if (!res.ok) throw await toJiraError(res);
+}
+
+/** Moves several issues into one sprint, in batches the agile API accepts. */
+export async function moveIssuesToSprint(sprintId: number, issueKeys: string[]): Promise<void> {
+  for (let i = 0; i < issueKeys.length; i += SPRINT_MOVE_BATCH) {
+    const res = await api.asUser().requestJira(route`/rest/agile/1.0/sprint/${sprintId}/issue`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ issues: issueKeys.slice(i, i + SPRINT_MOVE_BATCH) }),
+    });
+    if (!res.ok) throw await toJiraError(res);
+  }
 }
