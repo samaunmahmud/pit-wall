@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDemoData, buildDemoRace, demoSnapshots, demoStrategyContext, isDemoIssueKey } from '../src/domain/demoRace';
-import { findStrategy } from '../src/domain/optimiser';
+import { findStrategy, struggling } from '../src/domain/optimiser';
 import { hasReliableForecast } from '../src/domain/readiness';
 import { simulateStrategy } from '../src/domain/strategy';
 
@@ -49,9 +49,18 @@ describe('demo race', () => {
   });
 
   it('the optimiser finds the cut that saves the date', () => {
-    const r = findStrategy(demoStrategyContext('ABC', DAYS[0]!));
+    const r = findStrategy(demoStrategyContext('ABC', DAYS[0]!), struggling(buildDemoRace('ABC', DAYS[0]!).cars));
     expect(r.verdict).toBe('found');
     expect(r.best!.onTime).toBeGreaterThanOrEqual(0.85);
+    // The story: the cheapest call is boxing the troubled epic, not a healthy one or a staffing ask.
+    expect(r.best!.scenario).toEqual({ cutEpics: ['DEMO-1'] });
+  });
+
+  it('runs on a noon clock, so the numbers never change during the day', () => {
+    const early = buildDemoRace('ABC', new Date('2026-12-16T00:05:00Z'));
+    const late = buildDemoRace('ABC', new Date('2026-12-16T23:55:00Z'));
+    expect(late.forecast).toEqual(early.forecast);
+    expect(late.cars).toEqual(early.cars);
   });
 
   it('recognises demo issue keys only', () => {

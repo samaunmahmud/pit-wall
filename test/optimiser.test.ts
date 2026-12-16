@@ -37,6 +37,14 @@ describe('findStrategy', () => {
     expect(describeStrategy(r)).toMatch(/on-time chance goes from \d+% to \d+%/);
   });
 
+  it('only boxes the epics it is allowed to, and never a tiny one', () => {
+    const items = [...open('BIG', 20), ...open('SMALL', 12), ...open('C', 18), ...open('TINY', 2)];
+    const r = findStrategy(ctx(items, '2027-01-13'), new Set(['BIG']));
+    for (const k of r.best?.scenario.cutEpics ?? []) expect(k).toBe('BIG');
+    const all = findStrategy(ctx(items, '2027-01-13'));
+    expect(all.best?.scenario.cutEpics ?? []).not.toContain('TINY');
+  });
+
   it('is out of reach when nothing gets there, and says the date needs a conversation', () => {
     const items = [...open('A', 60), ...open('B', 60), ...open('C', 60)];
     const r = findStrategy(ctx(items, '2026-12-30'));

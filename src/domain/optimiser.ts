@@ -9,8 +9,13 @@ import type { StrategyResult, StrategyScenario } from './types';
  *
  * Cost is in work items, so levers compare fairly: boxing an epic costs its open
  * items (scope the customer won't get in this release); adding N% capacity costs
- * N% of the open work (roughly the extra effort that buys). Cheapest wins; ties go
- * to the higher on-time chance.
+ * three times N% of the open work, because capacity is slow to find and new people slow
+ * a team down before they speed it up. Cheapest wins; ties go to the higher
+ * on-time chance. Only material epics are boxed (see MIN_CUT_SHARE): boxing a
+ * one-item epic to nudge a number is not a strategy anyone would call. And when
+ * the caller says which epics are struggling (amber or red), only those are
+ * boxed: you box the car in trouble, not the one running cleanly, because
+ * cutting on-pace work throws away what is going well.
  */
 
 /** "Likely" in the rest of the app: the forecast's P85 line. */
@@ -18,6 +23,12 @@ export const SAFE_ON_TIME = 0.85;
 
 /** Capacity steps a lead can plausibly find (overtime, a borrowed engineer). */
 export const CAPACITY_STEPS = [10, 20] as const;
+
+/** Capacity costs this many times its share of the open work (see above). */
+export const CAPACITY_COST_WEIGHT = 3;
+
+/** An epic is worth boxing only if it holds at least this share of the open work. */
+export const MIN_CUT_SHARE = 0.1;
 
 export interface StrategyOption {
   scenario: StrategyScenario;
@@ -39,9 +50,11 @@ export interface OptimiserResult {
   safeBar: number;
 }
 
-function candidates(openByEpic: Map<string, number>, openTotal: number): StrategyOption[] {
-  const epics = [...openByEpic.entries()].filter(([, n]) => n > 0);
-  const capCost = (pct: number) => Math.round((pct / 100) * openTotal * 10) / 10;
+function candidates(openByEpic: Map<string, number>, openTotal: number, eligible?: ReadonlySet<string>): StrategyOption[] {
+  const epics = [...openByEpic.entries()].filter(
+    ([key, n]) => n > 0 && n >= MIN_CUT_SHARE * openTotal && (!eligible || eligible.has(key)),
+  );
+  const capCost = (pct: number) => Math.round((pct / 100) * openTotal * CAPACITY_COST_WEIGHT * 10) / 10;
   const out: Omit<StrategyOption, 'onTime'>[] = [];
   for (const [key, n] of epics) out.push({ scenario: { cutEpics: [key] }, cost: n });
   for (const pct of CAPACITY_STEPS) out.push({ scenario: { capacityChangePct: pct }, cost: capCost(pct) });
@@ -56,7 +69,10 @@ function candidates(openByEpic: Map<string, number>, openTotal: number): Strateg
   return out.map((c) => ({ ...c, onTime: 0 }));
 }
 
-export function findStrategy(ctx: StrategyContext, safeBar = SAFE_ON_TIME): OptimiserResult {
+/**
+ * @param boxable epics that may be boxed (the struggling ones); every epic when omitted.
+ */
+export function findStrategy(ctx: StrategyContext, boxable?: ReadonlySet<string>, safeBar = SAFE_ON_TIME): OptimiserResult {
   if (!ctx.targetDate) return { verdict: 'no_target', baselineOnTime: null, best: null, result: null, tried: 0, safeBar };
   const open = ctx.items.filter((i) => i.statusCategory !== 'done');
   const openByEpic = new Map<string, number>();
@@ -68,7 +84,7 @@ export function findStrategy(ctx: StrategyContext, safeBar = SAFE_ON_TIME): Opti
     return { verdict: 'on_course', baselineOnTime, best: { scenario: {}, cost: 0, onTime: baselineOnTime }, result: none, tried: 1, safeBar };
   }
 
-  const options = candidates(openByEpic, open.length);
+  const options = candidates(openByEpic, open.length, boxable);
   const results = new Map<StrategyOption, StrategyResult>();
   for (const o of options) {
     const r = simulateStrategy(ctx, o.scenario);
@@ -108,3 +124,7 @@ export function describeStrategy(r: OptimiserResult, epicName: (key: string) => 
     ? `${head}: on-time chance goes from ${pct(r.baselineOnTime)} to ${pct(r.best.onTime)}.`
     : `Best available: ${plan}, from ${pct(r.baselineOnTime)} to ${pct(r.best.onTime)}. Still short of ${pct(r.safeBar)}: the date itself needs a conversation.`;
 }
+
+/** The epics worth boxing: anything not on track. */
+export const struggling = (cars: { epicKey: string; state: string }[]): Set<string> =>
+  new Set(cars.filter((c) => c.state !== 'green').map((c) => c.epicKey));

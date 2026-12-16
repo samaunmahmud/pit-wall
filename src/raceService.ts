@@ -2,8 +2,8 @@ import { weeklyScopeGrowth, weeklyThroughputSamples } from './domain/forecast';
 import { resolveRaceStart } from './domain/config';
 import { assembleRaceState } from './domain/race';
 import { simulateStrategy, type StrategyContext } from './domain/strategy';
-import { findStrategy, type OptimiserResult } from './domain/optimiser';
-import { riskScore } from './domain/telemetry';
+import { findStrategy, struggling, type OptimiserResult } from './domain/optimiser';
+import { computeCarTelemetry, riskScore } from './domain/telemetry';
 import type { RaceState, StrategyResult, StrategyScenario, TelemetrySnapshot, WorkItem } from './domain/types';
 import { fetchActiveSprint, fetchEpics, fetchWorkItems } from './jira/client';
 import { buildDemoRace, demoSnapshots, demoStrategyContext, DEMO_PROJECT } from './domain/demoRace';
@@ -102,7 +102,21 @@ export async function runStrategy(
 
 /** The cheapest strategy call that makes the target date likely (domain/optimiser). */
 export async function findRaceStrategy(projectKey: string, as: Requester = 'user'): Promise<OptimiserResult> {
-  return findStrategy(await strategyContext(projectKey, as));
+  if (await isDemo(projectKey, as)) {
+    return findStrategy(demoStrategyContext(projectKey), struggling(buildDemoRace(projectKey).cars));
+  }
+  const { config, epics, items, throughput, now } = await loadRace(projectKey, as);
+  const cars = computeCarTelemetry(epics, items, { raceStart: config.raceStart, targetDate: config.targetDate, now });
+  return findStrategy(
+    {
+      items,
+      weeklyThroughput: throughput,
+      weeklyScopeGrowth: scopeGrowth(items, config.raceStart, config.throughputWeeks, now),
+      startDate: now.toISOString(),
+      targetDate: config.targetDate,
+    },
+    struggling(cars),
+  );
 }
 
 /**

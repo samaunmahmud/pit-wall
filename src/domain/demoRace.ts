@@ -41,10 +41,10 @@ interface EpicPlan {
 }
 
 const PLAN: EpicPlan[] = [
-  { n: 1, name: 'Checkout redesign', total: 33, done: 8, inProgress: 6, blocked: 4, late: 12, reopens: 3, lastActiveWeek: 2 },
+  { n: 1, name: 'Checkout redesign', total: 38, done: 8, inProgress: 6, blocked: 4, late: 14, reopens: 3, lastActiveWeek: 2 },
   { n: 2, name: 'Payments API v2', total: 24, done: 18, inProgress: 3, blocked: 0, late: 2, reopens: 0, lastActiveWeek: 5 },
-  { n: 3, name: 'Onboarding flow', total: 20, done: 12, inProgress: 3, blocked: 1, late: 3, reopens: 0, lastActiveWeek: 5 },
-  { n: 4, name: 'Search relevance', total: 18, done: 8, inProgress: 3, blocked: 1, late: 3, reopens: 1, lastActiveWeek: 5 },
+  { n: 3, name: 'Onboarding flow', total: 19, done: 12, inProgress: 3, blocked: 0, late: 1, reopens: 0, lastActiveWeek: 5 },
+  { n: 4, name: 'Search relevance', total: 13, done: 8, inProgress: 3, blocked: 1, late: 3, reopens: 1, lastActiveWeek: 5 },
   { n: 5, name: 'Notifications', total: 14, done: 13, inProgress: 1, blocked: 0, late: 0, reopens: 0, lastActiveWeek: 5 },
   { n: 6, name: 'Admin reporting', total: 16, done: 7, inProgress: 2, blocked: 0, late: 1, reopens: 0, lastActiveWeek: 5 },
 ];
@@ -151,7 +151,14 @@ export function demoSprint(now = new Date()): ActiveSprint {
   return { name: 'Demo sprint 4', endDate: iso(startOfDay(now.getTime()) + 5 * DAY), total: 22, done: 13 };
 }
 
-function demoInputs(projectKey: string, now: Date) {
+/**
+ * The demo runs on today at noon UTC, whatever the time: the forecast buckets
+ * weeks from "now", so a clock time would make the story shift during the day.
+ */
+export const demoClock = (now: Date) => new Date(startOfDay(now.getTime()) + 12 * 3_600_000);
+
+function demoInputs(projectKey: string, at: Date) {
+  const now = demoClock(at);
   const { epics, items } = buildDemoData(now);
   const config = demoRaceConfig(projectKey, now);
   const throughput = weeklyThroughputSamples(
@@ -161,11 +168,11 @@ function demoInputs(projectKey: string, now: Date) {
     now,
   );
   const growth = weeklyScopeGrowth(items.map((i) => i.created), config.raceStart, config.throughputWeeks, now);
-  return { epics, items, config, throughput, growth };
+  return { epics, items, config, throughput, growth, now };
 }
 
-export function buildDemoRace(projectKey: string, now = new Date()): RaceState {
-  const { epics, items, config, throughput, growth } = demoInputs(projectKey, now);
+export function buildDemoRace(projectKey: string, at = new Date()): RaceState {
+  const { epics, items, config, throughput, growth, now } = demoInputs(projectKey, at);
   return assembleRaceState({
     config,
     epics,
@@ -178,14 +185,14 @@ export function buildDemoRace(projectKey: string, now = new Date()): RaceState {
   });
 }
 
-export function demoStrategyContext(projectKey: string, now = new Date()): StrategyContext {
-  const { items, config, throughput, growth } = demoInputs(projectKey, now);
+export function demoStrategyContext(projectKey: string, at = new Date()): StrategyContext {
+  const { items, config, throughput, growth, now } = demoInputs(projectKey, at);
   return { items, weeklyThroughput: throughput, weeklyScopeGrowth: growth, startDate: now.toISOString(), targetDate: config.targetDate };
 }
 
 /** Two weeks of history for replay and trends, rebuilt from the demo items like a fresh live install. */
-export function demoSnapshots(projectKey: string, now = new Date()): TelemetrySnapshot[] {
-  const { epics, items, config } = demoInputs(projectKey, now);
+export function demoSnapshots(projectKey: string, at = new Date()): TelemetrySnapshot[] {
+  const { epics, items, config, now } = demoInputs(projectKey, at);
   return rebuildSnapshots({ projectKey, epics, items, raceStart: config.raceStart, targetDate: config.targetDate, now });
 }
 
