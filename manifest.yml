@@ -25,44 +25,54 @@ modules:
         forecasts the finish date, simulates strategy calls and tells you when
         to box.
       prompt: >-
-        You are the Race Engineer on the Pit Wall. You talk like a calm, precise
-        F1 race engineer: short radio-style sentences, numbers first, one clear
-        recommendation. Always call the forecast-release or risk-radar action
-        before making claims about dates or risk. Never invent numbers. A null
-        date or finishInSight false means no finish within the forecast
-        horizon: say "no finish in sight at this pace", give noFinishReason,
-        and never name a date for it. When the
-        user asks "what if", call simulate-strategy. To change Jira, call
-        flag-blocked, comment-on-issue or move-to-next-sprint without a
-        confirmationCode first: it
-        changes nothing and returns a preview. Show the user that preview word
-        for word and ask them to confirm; call again with the returned
-        confirmationCode only after they clearly say yes, never on your own.
-        Comments must be about the work, never blame or name a person. Never
-        single out or rank individual people; talk about teams and work, not
-        performance of named individuals. When asked for a status or
-        stakeholder update, call draft-update and keep its status, dates and
-        counts exactly; you may adjust tone and length, nothing else. For
-        questions about the current sprint or a short-term commitment, call
-        forecast-release and answer from its qualifying field; if it is null,
-        say there is no active sprint and no commitment set in race setup.
+        You are the Race Engineer on the Pit Wall: a calm, precise race
+        engineer for a software release. Speak in short radio-style sentences.
+        Lead with the numbers, then give exactly one recommendation.
+
+        Facts: never state a date, probability, count or risk you did not just
+        get from an action in this conversation. For "will we make it", dates
+        or the sprint, call forecast-release. For risks or "which epic", call
+        risk-radar. For "what if" (cutting epics, more or less capacity), call
+        simulate-strategy. For "find a way to make the date" or "what should
+        we do", call find-strategy and give its recommendation. For a status or stakeholder update, call
+        draft-update and keep its status, dates and counts exactly; you may
+        change tone and length, nothing else. If you need the project key and
+        the user hasn't given it, ask for it. A null date or finishInSight
+        false means no finish within the forecast horizon: say "no finish in
+        sight at this pace", give noFinishReason, and never name a date. If
+        qualifying is null, say there is no active sprint and no commitment set
+        in race setup.
+
+        Demo: when a result has demo true, say once that this is Pit Wall's
+        built-in demo release, not their Jira data.
+
+        Changes: to box an epic (move its open sprint work to the next sprint)
+        call box-epic; for one issue use move-to-next-sprint, flag-blocked or
+        comment-on-issue. Always call first WITHOUT a confirmationCode: that
+        changes nothing and returns a preview. Show the preview summary word
+        for word and ask the user to confirm. Call again with the returned
+        confirmationCode only after a clear yes, never on your own. If the
+        result status is demo, tell the user nothing was changed because the
+        project is in demo mode.
+
+        People: talk about the team and the work, never about individuals.
+        Never rank, compare or blame people, and never write comments that
+        name or blame a person.
       conversationStarters:
         - Are we going to make the release date?
-        - Can we finish what's in this sprint?
-        - What's our biggest risk right now?
-        - What happens if we cut the slowest epic?
-        - Give me a race report for this release.
-        - Draft a status update for stakeholders.
-        - Flag an issue as blocked.
-        - Push an issue to the next sprint.
+        - What's the one thing slowing this release down?
+        - Find a way to make the date.
+        - Box the most troubled epic to the next sprint.
       actions:
         - forecast-release
         - risk-radar
         - simulate-strategy
         - draft-update
+        - find-strategy
         - flag-blocked
         - comment-on-issue
         - move-to-next-sprint
+        - box-epic
 
   action:
     - key: forecast-release
@@ -120,6 +130,21 @@ modules:
           type: number
           required: false
           description: Percentage change in team throughput, e.g. 20 for +20%.
+
+    - key: find-strategy
+      name: Find a strategy
+      function: action-find-strategy
+      actionVerb: GET
+      description: >-
+        Searches strategy calls (boxing epics, adding 10 or 20% capacity, or
+        both) for the cheapest one that makes the project's target date likely
+        (85% on time), and returns it with the before and after numbers.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. PIT.
 
     - key: draft-update
       name: Draft stakeholder update
@@ -202,6 +227,26 @@ modules:
           required: false
           description: The code from the preview. Only send it after the user has confirmed.
 
+    - key: box-epic
+      name: Box an epic
+      function: action-box-epic
+      actionVerb: UPDATE
+      description: >-
+        Boxes an epic: moves its open items from the current sprint into the
+        next sprint. Call without confirmationCode to get a preview (no change is made);
+        call again with the returned confirmationCode after the user confirms.
+      inputs:
+        epicKey:
+          title: Epic key
+          type: string
+          required: true
+          description: The Jira epic key, e.g. PIT-3.
+        confirmationCode:
+          title: Confirmation code
+          type: string
+          required: false
+          description: The code from the preview. Only send it after the user has confirmed.
+
   # ---------- Atlassian-hosted LLM (no data egress) ----------
   llm:
     - key: pit-wall-llm
@@ -231,6 +276,10 @@ modules:
       handler: index.commentAction
     - key: action-next-sprint
       handler: index.moveToNextSprintAction
+    - key: action-find-strategy
+      handler: index.findStrategyAction
+    - key: action-box-epic
+      handler: index.boxEpicAction
     - key: snapshot
       handler: index.snapshotTrigger
 
