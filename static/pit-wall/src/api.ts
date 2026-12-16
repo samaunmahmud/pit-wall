@@ -10,6 +10,9 @@ import {
   type MockDataScenario,
 } from '@domain/mockRace';
 import { simulateStrategy } from '@domain/strategy';
+import { buildDemoData, buildDemoRace, demoSnapshots, demoStrategyContext, isDemoIssueKey } from '@domain/demoRace';
+import { findStrategy, struggling, type OptimiserResult } from '@domain/optimiser';
+import { isConfirmed, planBoxEpic, type SprintMove } from '@domain/jiraChanges';
 import type { CarTelemetry, RaceConfig, RaceState, StrategyResult, StrategyScenario, TelemetrySnapshot } from '@domain/types';
 
 /**
@@ -73,24 +76,81 @@ async function mock<T>(produce: () => T): Promise<T> {
 
 const mockData = (): MockDataScenario => (isFailureCode(mockScenario) ? 'normal' : mockScenario);
 
+/** Mock mode's demo switch; `?demo=1` starts in demo, for screenshots. */
+let mockDemo = typeof window !== 'undefined' && !inForge && new URLSearchParams(window.location.search).get('demo') === '1';
+const MOCK_PROJECT = 'PIT';
+
 /** Mock mode keeps the setup in memory so the settings panel works locally. Resets on reload. */
 let mockConfig: RaceConfig | null = null;
 const currentMockConfig = () => (mockConfig ??= mockRaceConfig());
 
 export async function fetchRaceState(): Promise<RaceState> {
-  if (!inForge) return mock(() => buildMockRace(new Date(), currentMockConfig(), mockData()));
+  if (!inForge) return mock(() => (mockDemo ? buildDemoRace(MOCK_PROJECT) : buildMockRace(new Date(), currentMockConfig(), mockData())));
   return call<RaceState>('getRaceState');
+}
+
+/** Switches the built-in demo race on or off for this project and returns the race to show. */
+export async function setDemo(on: boolean): Promise<RaceState> {
+  if (!inForge) {
+    mockDemo = on;
+    return fetchRaceState();
+  }
+  return call<RaceState>('setDemo', { on });
 }
 
 /** Up to two weeks of daily telemetry. Mock mode derives it from the cars on screen. */
 export async function fetchSnapshots(cars: CarTelemetry[]): Promise<TelemetrySnapshot[]> {
-  if (!inForge) return mock(() => buildMockSnapshots(cars, new Date(), mockData()));
+  if (!inForge) return mock(() => (mockDemo ? demoSnapshots(MOCK_PROJECT) : buildMockSnapshots(cars, new Date(), mockData())));
   return call<TelemetrySnapshot[]>('getSnapshots');
 }
 
 export async function fetchStrategy(scenario: StrategyScenario): Promise<StrategyResult> {
-  if (!inForge) return mock(() => simulateStrategy(mockStrategyContext(new Date(), currentMockConfig(), mockData()), scenario));
+  if (!inForge) return mock(() => simulateStrategy(mockContext(), scenario));
   return call<StrategyResult>('simulate', { ...scenario });
+}
+
+const mockContext = () => (mockDemo ? demoStrategyContext(MOCK_PROJECT) : mockStrategyContext(new Date(), currentMockConfig(), mockData()));
+
+/** "Find a way to make the date": the cheapest strategy that makes the target likely. */
+export async function fetchBestStrategy(): Promise<OptimiserResult> {
+  if (!inForge) {
+    return mock(() => {
+      const race = mockDemo ? buildDemoRace(MOCK_PROJECT) : buildMockRace(new Date(), currentMockConfig(), mockData());
+      return findStrategy(mockContext(), struggling(race.cars));
+    });
+  }
+  return call<OptimiserResult>('findStrategy');
+}
+
+/** What boxing an epic answers: a preview to confirm, the result, or "demo, nothing changed". */
+export type BoxOutcome =
+  | { status: 'invalid'; reason: string }
+  | { status: 'needs_confirmation'; issueKey: string; summary: string; sprint?: string; items?: number; confirmationCode: string; demo?: true }
+  | { status: 'done'; issueKey: string; summary: string; sprint?: string; items?: number; undo?: SprintMove[] }
+  | { status: 'demo'; issueKey: string; summary: string; sprint?: string; items?: number; note: string };
+
+/** Without a code: preview only. With the preview's code: moves the epic's open sprint work to the next sprint. */
+export async function boxEpic(epicKey: string, confirmationCode?: string): Promise<BoxOutcome> {
+  if (!inForge) {
+    return mock(() => {
+      const items = mockDemo || isDemoIssueKey(epicKey) ? buildDemoData().items : buildMockData(new Date()).items;
+      const moves = items.filter((i) => i.epicKey === epicKey && i.statusCategory !== 'done').map((i) => ({ issueKey: i.key, fromSprintId: 7 }));
+      const plan = planBoxEpic(epicKey, moves, { id: 8, name: mockDemo ? 'Demo sprint 5' : 'PIT Sprint 8', startDate: null });
+      if (!plan.ok) return { status: 'invalid' as const, reason: plan.reason };
+      const c = plan.change;
+      const preview = { issueKey: c.issueKey, summary: c.summary, sprint: c.sprintName, items: c.moves!.length };
+      if (!isConfirmed(c, confirmationCode)) return { status: 'needs_confirmation' as const, ...preview, confirmationCode: c.confirmationCode, ...(mockDemo ? { demo: true as const } : {}) };
+      if (mockDemo) return { status: 'demo' as const, ...preview, note: 'Demo mode: nothing was changed in Jira.' };
+      return { status: 'done' as const, ...preview, undo: c.moves };
+    });
+  }
+  return call<BoxOutcome>('boxEpic', { epicKey, confirmationCode });
+}
+
+/** Puts boxed items back into the sprints they came from. */
+export async function undoBox(moves: SprintMove[]): Promise<{ status: 'done' | 'demo'; items: number }> {
+  if (!inForge) return mock(() => ({ status: mockDemo ? ('demo' as const) : ('done' as const), items: moves.length }));
+  return call<{ status: 'done' | 'demo'; items: number }>('undoBox', { moves });
 }
 
 export interface RaceReport {

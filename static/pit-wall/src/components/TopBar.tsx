@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import type { RaceState } from '@domain/types';
 
 /** Brand, session clock and the two dialogs. The race numbers live in the hero strip below. */
-export function TopBar({ race, onOpenSetup, onOpenDebrief, onOpenKeys }: {
+export function TopBar({ race, onOpenSetup, onOpenDebrief, onOpenKeys, onLoadDemo }: {
   race: RaceState;
   onOpenSetup: () => void;
   onOpenDebrief: () => void;
   onOpenKeys?: () => void;
+  /** Offered on live data, so anyone can try the full experience on the demo race. */
+  onLoadDemo?: () => void;
 }) {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
@@ -15,6 +17,7 @@ export function TopBar({ race, onOpenSetup, onOpenDebrief, onOpenKeys }: {
   }, []);
 
   const live = race.source === 'live';
+  const demo = race.source === 'demo';
   return (
     <header className="topbar">
       <div className="brand">
@@ -27,14 +30,17 @@ export function TopBar({ race, onOpenSetup, onOpenDebrief, onOpenKeys }: {
           <span className="micro">Session</span>
           <span className="mono">{clock.toLocaleTimeString('en-GB')}</span>
         </span>
+        {live && onLoadDemo && (
+          <button type="button" className="ghost-btn" onClick={onLoadDemo} title="Try every feature on a built-in example release">Demo race</button>
+        )}
         <button type="button" className="ghost-btn" onClick={onOpenDebrief} aria-haspopup="dialog">Debrief</button>
-        <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">Race setup</button>
+        {!demo && <button type="button" className="ghost-btn" onClick={onOpenSetup} aria-haspopup="dialog">Race setup</button>}
         {onOpenKeys && (
           <button type="button" className="ghost-btn keys-btn" onClick={onOpenKeys} aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
         )}
         <span className={`badge ${live ? 'badge-live' : 'badge-mock'}`}>
           <span className="badge-dot" aria-hidden="true" />
-          {live ? 'Live' : 'Mock data'}
+          {live ? 'Live' : demo ? 'Demo' : 'Mock data'}
         </span>
       </div>
     </header>

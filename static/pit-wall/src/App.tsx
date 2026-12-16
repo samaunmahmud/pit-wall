@@ -5,7 +5,9 @@ import { hasReliableForecast } from '@domain/readiness';
 import { replayFrames } from '@domain/replay';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, TelemetrySnapshot } from '@domain/types';
-import { asPitWallError, fetchRaceState, fetchSnapshots, type PitWallError } from './api';
+import { asPitWallError, fetchRaceState, fetchSnapshots, setDemo, undoBox, type BoxOutcome, type PitWallError } from './api';
+import { DemoBanner, PanelBoundary, Toast, type ToastMessage } from './components/Feedback';
+import { FAILURE_COPY } from '@domain/failure';
 import { DebriefPanel } from './components/DebriefPanel';
 import { FailureScreen } from './components/FailureScreen';
 import { GarageDrawer } from './components/GarageDrawer';
@@ -35,6 +37,13 @@ export default function App() {
   const [replayAt, setReplayAt] = useState<number | null>(null);
   const [replaying, setReplaying] = useState(false);
   const [snapshots, setSnapshots] = useState<TelemetrySnapshot[] | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [findRequest, setFindRequest] = useState(0);
+  const clearToast = useCallback(() => setToast(null), []);
+  const say = useCallback((text: string, tone: ToastMessage['tone'] = 'ok', action?: ToastMessage['action']) => {
+    setToast({ id: Date.now(), text, tone, action });
+  }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -48,6 +57,38 @@ export default function App() {
   }, []);
 
   useEffect(load, [load]);
+
+  /** Demo on or off: the server remembers it per project, so Rovo answers about the same race. */
+  const switchDemo = useCallback((on: boolean) => {
+    setDemoBusy(true);
+    setDemo(on)
+      .then((r) => {
+        setGarageKey(null);
+        setCutRequest(null);
+        setRace(r);
+        setError(null);
+        say(on ? 'Demo race loaded. Everything works; nothing touches your Jira.' : 'Back to your live race.', 'accent');
+      })
+      .catch((e) => say(FAILURE_COPY[asPitWallError(e).code].hint, 'warn'))
+      .finally(() => setDemoBusy(false));
+  }, [say]);
+
+  /** After a confirmed box: say what happened, offer undo, and reload so the wall shows the new sprint. */
+  const onBoxed = useCallback((o: BoxOutcome) => {
+    if (o.status === 'demo') return say(`Demo mode: nothing was changed in Jira. In a live race, ${o.items ?? 'the'} items would now be in ${o.sprint ?? 'the next sprint'}.`, 'accent');
+    if (o.status !== 'done') return;
+    const moves = o.undo ?? [];
+    say(`Boxed ${o.issueKey}: ${o.items ?? moves.length} items moved to ${o.sprint ?? 'the next sprint'}.`, 'ok', moves.length ? {
+      label: 'Undo',
+      run: () => {
+        undoBox(moves)
+          .then((u) => say(`Undone: ${u.items} items back in the current sprint.`, 'accent'))
+          .then(load)
+          .catch((e) => say(`Undo failed: ${FAILURE_COPY[asPitWallError(e).code].hint}`, 'warn'));
+      },
+    } : undefined);
+    load();
+  }, [say, load]);
 
   // History is a nice-to-have: load it after the race, and if it fails show no trends
   // rather than an error screen.
@@ -147,14 +188,30 @@ export default function App() {
   const selectedCar = race.cars.find((c) => c.epicKey === selected);
   const garageCar = race.cars.find((c) => c.epicKey === garageKey);
   const frame = replayAt !== null ? frames[Math.min(replayAt, frames.length - 1)] : undefined;
+  const demo = race.source === 'demo';
 
   return (
     <div className="wall">
-      <TopBar race={race} onOpenSetup={() => setSetupOpen(true)} onOpenDebrief={() => setDebriefOpen(true)} onOpenKeys={() => setKeysOpen(true)} />
+      <TopBar
+        race={race}
+        onOpenSetup={() => setSetupOpen(true)}
+        onOpenDebrief={() => setDebriefOpen(true)}
+        onOpenKeys={() => setKeysOpen(true)}
+        onLoadDemo={() => switchDemo(true)}
+      />
+      {demo && <DemoBanner onExit={() => switchDemo(false)} busy={demoBusy} />}
       {blocking ? (
-        <EmptyGrid notice={blocking} onOpenSetup={() => setSetupOpen(true)} onRefresh={load} refreshing={loading} />
+        <EmptyGrid
+          notice={blocking}
+          onOpenSetup={() => setSetupOpen(true)}
+          onRefresh={load}
+          refreshing={loading}
+          onLoadDemo={() => switchDemo(true)}
+          demoBusy={demoBusy}
+        />
       ) : (
         <>
+          <PanelBoundary name="Race status" className="hero-failed">
           <HeroStrip
             forecast={race.forecast}
             reliable={reliable}
@@ -164,9 +221,13 @@ export default function App() {
             onSelectEpic={openGarage}
             onSimulateCut={simulateCut}
           />
+          </PanelBoundary>
           <NoticeStrip notices={race.notices} />
           <main className="grid">
-            <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} onOpen={openGarage} />
+            <PanelBoundary name="Timing tower">
+              <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} onOpen={openGarage} />
+            </PanelBoundary>
+            <PanelBoundary name="Circuit">
             <Track
               cars={frame ? frame.cars : race.cars}
               selected={selected}
@@ -193,23 +254,33 @@ export default function App() {
               )}
               {selectedCar && <TelemetryTrace car={selectedCar} trend={trends?.[selectedCar.epicKey]} onOpenGarage={openGarage} />}
             </Track>
-            <RadioFeed calls={radioFeed(radio)} />
-            <StrategyPanel
-              key={race.generatedAt}
-              cars={race.cars}
-              gains={race.cutGains}
-              forecast={race.forecast}
-              enabled={reliable}
-              request={cutRequest}
-            />
-            <QualifyingPanel qualifying={race.qualifying} onOpenSetup={() => setSetupOpen(true)} />
+            </PanelBoundary>
+            <PanelBoundary name="Radio">
+              <RadioFeed calls={radioFeed(radio)} />
+            </PanelBoundary>
+            <PanelBoundary name="Strategy call">
+              <StrategyPanel
+                key={race.generatedAt}
+                cars={race.cars}
+                gains={race.cutGains}
+                forecast={race.forecast}
+                enabled={reliable}
+                request={cutRequest}
+                findRequest={findRequest}
+              />
+            </PanelBoundary>
+            <PanelBoundary name="Qualifying">
+              <QualifyingPanel qualifying={race.qualifying} onOpenSetup={() => setSetupOpen(true)} />
+            </PanelBoundary>
           </main>
         </>
       )}
-      {setupOpen && <SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} />}
-      {debriefOpen && <DebriefPanel race={race} onClose={closeDebrief} />}
+      {setupOpen && <PanelBoundary name="Race setup"><SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} /></PanelBoundary>}
+      {debriefOpen && <PanelBoundary name="Debrief"><DebriefPanel race={race} onClose={closeDebrief} /></PanelBoundary>}
       {keysOpen && <ShortcutsHelp onClose={closeKeys} />}
+      <Toast toast={toast} onDone={clearToast} />
       {garageCar && (
+        <PanelBoundary name="Garage">
         <GarageDrawer
           car={garageCar}
           trend={trends?.[garageCar.epicKey]}
@@ -219,7 +290,10 @@ export default function App() {
           canSimulate={reliable && !blocking}
           onSimulateCut={simulateCut}
           onClose={closeGarage}
+          demo={demo}
+          onBoxed={onBoxed}
         />
+        </PanelBoundary>
       )}
     </div>
   );
