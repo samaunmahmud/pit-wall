@@ -13,6 +13,9 @@ export interface TelemetryOptions {
 
 const clamp = (n: number, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, n));
 
+/** Engine temp when assignees aren't in use: all open work started = this many points. */
+export const WIP_SHARE_POINTS = 70;
+
 /**
  * Where each signal turns a car amber ("watch") or red ("box"). A car takes the
  * worst of its signals. Exported so the UI colours each gauge by the same limits
@@ -76,6 +79,10 @@ export function computeCarTelemetry(
   const now = opts.now ?? new Date();
   const start = raceStartCutoff(opts.raceStart);
   const elapsedShare = raceElapsedShare(opts.raceStart, opts.targetDate, now);
+  // With one person (or nobody) assigned across all the open work, assignees aren't
+  // how this team shares work, so "WIP per person" would just count the epic's WIP.
+  const projectPeople = new Set(items.filter((i) => i.statusCategory !== 'done').map((i) => i.assigneeId).filter(Boolean));
+  const assigneesInUse = projectPeople.size >= 2;
 
   return epics.map((epic) => {
     const own = items.filter((i) => i.epicKey === epic.key);
@@ -106,11 +113,16 @@ export function computeCarTelemetry(
     // Concentration only means something when there is someone to share the work with:
     // with one person (or nobody) on the open work, it would always read 100%.
     const concentration = open.length >= 4 && people.size >= 2 ? maxShare * 55 : 0;
-    const engineTemp = clamp(wipPerPerson * 22 + concentration);
+    // Without assignees in use, WIP pressure is the share of the epic's open work already
+    // started: everything started and little finishing is the same overheating, team-level.
+    const wip = assigneesInUse ? wipPerPerson * 22 : open.length >= 3 ? (inProgress / open.length) * WIP_SHARE_POINTS : 0;
+    const engineTemp = clamp(wip + concentration);
 
     const L = TELEMETRY_LIMITS;
+    // An epic nobody has started yet is often just later in the plan: worth watching, not a box call.
+    const started = done + inProgress > 0;
     const state: CarTelemetry['state'] =
-      tyreWear >= L.tyreWear.box || engineTemp >= L.engineTemp.box || (pace < L.pace.box && elapsedShare > L.pace.boxAfterElapsed)
+      tyreWear >= L.tyreWear.box || engineTemp >= L.engineTemp.box || (started && pace < L.pace.box && elapsedShare > L.pace.boxAfterElapsed)
         ? 'red'
         : tyreWear >= L.tyreWear.watch || engineTemp >= L.engineTemp.watch || pace < L.pace.watch
           ? 'amber'

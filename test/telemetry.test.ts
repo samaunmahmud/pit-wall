@@ -96,3 +96,29 @@ describe('engine temp: work concentration', () => {
     expect(car!.engineTemp).toBe(Math.round((5 / 6) * 55));
   });
 });
+
+describe('signals that would mislead', () => {
+  const opts = { raceStart: '2026-10-08', targetDate: '2026-12-08', now };
+  const epics = [{ key: 'E-1', summary: 'Epic' }, { key: 'E-2', summary: 'Later' }];
+
+  it('with one person on all the open work, engine temp is the share of work started, not WIP per person', () => {
+    const items = [
+      ...Array.from({ length: 8 }, (_, i) => item({ key: `W${i}`, statusCategory: 'in_progress', assigneeId: 'solo' })),
+      ...Array.from({ length: 2 }, (_, i) => item({ key: `T${i}`, assigneeId: 'solo' })),
+      ...Array.from({ length: 8 }, (_, i) => item({ key: `D${i}`, statusCategory: 'done', resolved: '2026-10-20T00:00:00Z', assigneeId: 'solo' })),
+    ];
+    const [car] = computeCarTelemetry([epics[0]!], items, opts);
+    // 8 of 10 open items started: 0.8 x 70 = 56, not 8 x 22 = 176 clamped to 100.
+    expect(car!.engineTemp).toBe(56);
+  });
+
+  it('an epic nobody has started is watched, never boxed for pace', () => {
+    const items = [
+      ...Array.from({ length: 10 }, (_, i) => item({ key: `A${i}`, statusCategory: 'done', resolved: '2026-10-20T00:00:00Z' })),
+      ...Array.from({ length: 6 }, (_, i) => item({ key: `L${i}`, epicKey: 'E-2', assigneeId: null })),
+    ];
+    const later = computeCarTelemetry(epics, items, opts).find((c) => c.epicKey === 'E-2')!;
+    expect(later.pace).toBe(0);
+    expect(later.state).toBe('amber');
+  });
+});
