@@ -14,7 +14,7 @@ Category: **Apps for Software Teams**. Bonus entries: **Best Agents** (Rovo agen
    - Click an epic → **garage** → **Box this epic → next sprint**: preview, confirm, then **Undo** in the toast.
    - **Replay** on the circuit: the last two weeks, day by day, with the radio calls from each day.
    - **Debrief**: a stakeholder update in plain business language, ready to copy.
-5. **Rovo (optional, if your site has Rovo):** open Rovo chat → agent **Race Engineer** → "Are we going to make the release date?"
+5. **Rovo (optional, if your site has Rovo):** in Jira, click **Chat** in the top navigation → agent selector → **Browse agents** → **Race Engineer** → **Enable**, then ask "Are we going to make the release date?" In demo mode it answers about the demo race and never changes anything.
 
 Rovo is a bonus layer: every feature above works in the app without it.
 

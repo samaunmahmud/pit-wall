@@ -10,7 +10,7 @@ Numbers in [brackets] drift with the daily seed tick: read them off the screen o
 - [ ] Note the epic the optimiser picks on PIT (the hero said box PIT-49 and PIT-28 on 17 Dec) and its result
 - [ ] A future sprint exists on the PIT board (for Box + Undo)
 - [ ] Tour already seen in this browser (or record it on purpose in shot 3)
-- [ ] Rovo: tested once before recording; if it isn't available, skip shot 9 and use the spare 30 seconds on replay
+- [ ] Rovo shot (9) is recorded on the **Forge demo site** one-atlas-v1f9z.atlassian.net, project **EMPTY** with the demo race loaded (samaun-pitwall is a free developer site with no Rovo Chat). Race Engineer enabled there and tested once before recording. Everything else is recorded on samaun-pitwall (live PIT data)
 - [ ] Second, empty site open in another tab for the demo-race shot
 - [ ] Voice radio muted unless it's the voice shot
 
@@ -40,10 +40,10 @@ Numbers in [brackets] drift with the daily seed tick: read them off the screen o
 **8. Replay (3:35–3:55)**: Replay 12 days, radio calls arriving on their days.
 > "Replay shows the last two weeks, day by day, with each alert on the day it fired. It's rebuilt from Jira history, so it works on the first day you install."
 
-**9. Race Engineer in Rovo (3:55–4:25)**: Rovo chat, Race Engineer, "Are we going to make the release date?"
-> "The same engine is a Rovo agent. Ask the Race Engineer if we'll make it: it calls Pit Wall's actions and answers with the same numbers. Its write actions always preview first and only act when you confirm."
+**9. Race Engineer in Rovo (3:55–4:25)**: *demo site, EMPTY project, demo race on.* Chat (top bar) → Race Engineer → "Are we going to make the release date?", then "Find a way to make the date".
+> "The same engine is a Rovo agent. Here it's on a demo race: ask the Race Engineer if we'll make it, and it calls Pit Wall's actions and answers with the same numbers you see on the wall. Its write actions always preview first and only act when you confirm."
 
-**10. Close (4:25–4:45)**: empty site → Load demo race → wall appears.
+**10. Close (4:25–4:45)**: demo site, a second empty project (or EMPTY after Exit demo) → Load demo race → wall appears.
 > "On a brand-new project, one click loads a demo race, so anyone can try it. Pit Wall runs entirely on Atlassian: Forge, Forge storage and Forge LLMs, with nothing leaving the platform. Every release is a race. Now you've got a pit wall."
 
 ## If time is short (cut in this order)
