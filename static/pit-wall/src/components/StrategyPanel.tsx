@@ -5,6 +5,7 @@ import type { CarTelemetry, CutGain, DatedForecast, StrategyResult } from '@doma
 import { asPitWallError, fetchBestStrategy, fetchStrategy } from '../api';
 import { describeStrategy, type OptimiserResult } from '@domain/optimiser';
 import { TickNumber } from '../motion';
+import { Term } from './Term';
 
 const CAPACITY_STEPS = [-20, -10, 0, 10, 20] as const;
 const STATE_TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
@@ -127,7 +128,7 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request, findReq
   return (
     <section className="panel strategy" ref={panel} aria-labelledby="strategy-title">
       <div className="panel-head">
-        <h2 id="strategy-title" className="panel-title">Strategy call</h2>
+        <h2 id="strategy-title" className="panel-title"><Term id="strategy" /></h2>
         <span className="panel-meta">What if we box an epic or change capacity?</span>
         {enabled && <span className="tag tag-accent strategy-live">{busy ? 'Simulating' : 'Live simulation'}</span>}
       </div>

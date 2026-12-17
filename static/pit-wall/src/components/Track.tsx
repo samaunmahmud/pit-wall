@@ -5,6 +5,7 @@ import type { CarTelemetry } from '@domain/types';
 import { useTweenList } from '../motion';
 import { TopCar } from './RaceCar';
 import { useSize } from '../useSize';
+import { Term } from './Term';
 
 const W = CIRCUIT_VIEW.width;
 const H = CIRCUIT_VIEW.height;
@@ -103,7 +104,7 @@ export function Track({ cars, selected, onSelect, plan, replayDate, actions, chi
   return (
     <section className="panel panel-live track" aria-labelledby="track-title">
       <div className="panel-head">
-        <h2 id="track-title" className="panel-title">Circuit</h2>
+        <h2 id="track-title" className="panel-title"><Term id="circuit" /></h2>
         {replayDate && <span className="tag tag-accent replay-tag" title={`Showing ${replayDate}`}>Replay</span>}
         <span className="panel-meta track-summary">
           <span className="sum sum-red"><i aria-hidden="true" />{counts.red} box</span>

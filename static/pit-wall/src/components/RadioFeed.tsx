@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RadioCall } from '@domain/types';
 import { shortDate } from '@domain/raceStatus';
+import { Term } from './Term';
 
 const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -19,7 +20,7 @@ export function RadioFeed({ calls, replayDate }: { calls: RadioCall[]; replayDat
   return (
     <section className="panel panel-live radio" aria-labelledby="radio-title">
       <div className="panel-head">
-        <h2 id="radio-title" className="panel-title">Team radio</h2>
+        <h2 id="radio-title" className="panel-title"><Term id="radio" /></h2>
         <span className="panel-meta">
           {replayDate ? `Replay · up to ${shortDate(replayDate, replayDate)}` : `${calls.length} ${calls.length === 1 ? 'call' : 'calls'}`}
         </span>

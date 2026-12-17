@@ -10,6 +10,7 @@ import { DemoBanner, PanelBoundary, Toast, type ToastMessage } from './component
 import { FAILURE_COPY } from '@domain/failure';
 import { DebriefPanel } from './components/DebriefPanel';
 import { FailureScreen } from './components/FailureScreen';
+import { FirstRunTour, tourSeen } from './components/FirstRunTour';
 import { GarageDrawer } from './components/GarageDrawer';
 import { HeroStrip } from './components/HeroStrip';
 import { LoadingWall } from './components/LoadingWall';
@@ -40,6 +41,7 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const [findRequest, setFindRequest] = useState(0);
+  const [tourOpen, setTourOpen] = useState(false);
   const clearToast = useCallback(() => setToast(null), []);
   const say = useCallback((text: string, tone: ToastMessage['tone'] = 'ok', action?: ToastMessage['action']) => {
     setToast({ id: Date.now(), text, tone, action });
@@ -149,11 +151,23 @@ export default function App() {
   }, []);
   const simulateCut = useCallback((epicKey: string) => setCutRequest((r) => ({ epicKey, id: (r?.id ?? 0) + 1 })), []);
   const closeKeys = useCallback(() => setKeysOpen(false), []);
+  const closeTour = useCallback(() => setTourOpen(false), []);
+  const startTour = useCallback(() => {
+    setKeysOpen(false);
+    setTourOpen(true);
+  }, []);
+
+  // First open of a race with cars on track: offer the tour once per browser.
+  const tourReady = !!race && !race.notices.some((n) => n.severity === 'blocking');
+  useEffect(() => {
+    if (tourReady && !tourSeen()) setTourOpen(true);
+  }, [tourReady]);
 
   const onShortcut = (a: ShortcutAction) => {
     if (a === 'help') return setKeysOpen(true);
     if (a === 'refresh') return load();
     if (!race) return;
+    if (a === 'tour') return tourReady ? setTourOpen(true) : undefined;
     if (a === 'setup') return race.source === 'demo' ? undefined : setSetupOpen(true);
     if (a === 'debrief') return setDebriefOpen(true);
     if (a === 'replay') {
@@ -172,7 +186,8 @@ export default function App() {
       simulateCut(selected);
     }
   };
-  const anyDialog = setupOpen || debriefOpen || garageKey !== null || keysOpen;
+  const anyModal = setupOpen || debriefOpen || garageKey !== null || keysOpen;
+  const anyDialog = anyModal || tourOpen;
   useShortcuts(onShortcut, !anyDialog && !error);
   const onSetupSaved = useCallback(() => {
     // New dates change every forecast; the strategy panel remounts with the new race.
@@ -281,7 +296,8 @@ export default function App() {
       )}
       {setupOpen && <PanelBoundary name="Race setup"><SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} /></PanelBoundary>}
       {debriefOpen && <PanelBoundary name="Debrief"><DebriefPanel race={race} onClose={closeDebrief} /></PanelBoundary>}
-      {keysOpen && <ShortcutsHelp onClose={closeKeys} />}
+      {keysOpen && <ShortcutsHelp onClose={closeKeys} onTour={tourReady ? startTour : undefined} />}
+      {tourOpen && tourReady && !anyModal && <FirstRunTour onClose={closeTour} />}
       <Toast toast={toast} onDone={clearToast} />
       {garageCar && (
         <PanelBoundary name="Garage">

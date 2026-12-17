@@ -5,6 +5,7 @@ import type { CarTelemetry } from '@domain/types';
 import { useTweenList } from '../motion';
 import { CarAvatar } from './RaceCar';
 import { Sparkline } from './Sparkline';
+import { Term } from './Term';
 
 export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
   cars: CarTelemetry[];
@@ -37,11 +38,11 @@ export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
   return (
     <section className="panel panel-live tower" aria-labelledby="tower-title">
       <div className="panel-head">
-        <h2 id="tower-title" className="panel-title">Timing tower</h2>
+        <h2 id="tower-title" className="panel-title"><Term id="tower" /></h2>
         <span className="panel-meta">{cars.length} epics by progress</span>
       </div>
       <div className="tower-head" aria-hidden="true">
-        <span className="pos-head">#</span><span>Epic</span><span className="num">Done</span><span className="num">Pace</span><span>Tyre</span><span>Temp</span>
+        <span className="pos-head">#</span><span>Epic</span><span className="num">Done</span><span className="num"><Term id="pace" inert /></span><span><Term id="tyre" inert>Tyre</Term></span><span><Term id="engineTemp" inert>Temp</Term></span>
       </div>
       <ol className="tower-list" onKeyDown={onKeyDown} aria-label="Epics by race position. Arrow keys move between them; Enter on the selected epic opens its garage.">
         {cars.map((c, i) => {
@@ -84,10 +85,10 @@ export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
         })}
       </ol>
       <p className="tower-legend">
-        <span>Pace 1.00 = on plan; <b className="tone-ok">▲</b> ahead, <b className="tone-warn">▼</b> behind.</span>
+        <span><Term id="pace" /> 1.00 = on plan; <b className="tone-ok">▲</b> ahead, <b className="tone-warn">▼</b> behind.</span>
         <span>
-          Gauges turn amber and red at their own limits (tyre {TELEMETRY_LIMITS.tyreWear.watch}/{TELEMETRY_LIMITS.tyreWear.box},
-          temp {TELEMETRY_LIMITS.engineTemp.watch}/{TELEMETRY_LIMITS.engineTemp.box}). A row shows its worst signal.
+          Gauges turn amber and red at their own limits (<Term id="tyre">tyre</Term> {TELEMETRY_LIMITS.tyreWear.watch}/{TELEMETRY_LIMITS.tyreWear.box},{' '}
+          <Term id="engineTemp">temp</Term> {TELEMETRY_LIMITS.engineTemp.watch}/{TELEMETRY_LIMITS.engineTemp.box}). A row shows its worst signal.
         </span>
       </p>
     </section>

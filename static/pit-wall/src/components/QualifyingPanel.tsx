@@ -1,5 +1,6 @@
 import type { QualifyingVerdict, QualifyingView } from '@domain/qualifying';
 import { shortDate } from '@domain/raceStatus';
+import { Term } from './Term';
 
 const VERDICT: Record<QualifyingVerdict, { label: string; tone: string }> = {
   safe: { label: 'Qualified', tone: 'ok' },
@@ -19,7 +20,7 @@ export function QualifyingPanel({ qualifying, onOpenSetup }: {
   if (!qualifying) {
     return (
       <section className="panel qualifying" aria-labelledby="qualifying-title">
-        <div className="panel-head"><h2 id="qualifying-title" className="panel-title">Qualifying</h2></div>
+        <div className="panel-head"><h2 id="qualifying-title" className="panel-title"><Term id="qualifying" /></h2></div>
         <div className="qualifying-empty">
           <span className="forecast-empty-title tone-faint">No commitment to check</span>
           <span>No active sprint on the board. Set a commitment in race setup to check it against real throughput.</span>
@@ -41,7 +42,7 @@ export function QualifyingPanel({ qualifying, onOpenSetup }: {
   return (
     <section className="panel qualifying" aria-labelledby="qualifying-title">
       <div className="panel-head">
-        <h2 id="qualifying-title" className="panel-title">Qualifying</h2>
+        <h2 id="qualifying-title" className="panel-title"><Term id="qualifying" /></h2>
         <span className="panel-meta">{q.label} · {daysLeft}</span>
         <span className="tag tag-accent qualifying-source" title={q.source === 'sprint' ? 'Read from the active sprint on the board' : 'Set in race setup'}>
           {q.source === 'sprint' ? 'Board sprint' : 'Race setup'}

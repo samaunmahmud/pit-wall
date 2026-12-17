@@ -6,6 +6,7 @@ import type { CarTelemetry, DatedForecast, RadioCall } from '@domain/types';
 import { TickNumber } from '../motion';
 import { BackdropCar } from './RaceCar';
 import { useSize } from '../useSize';
+import { Term } from './Term';
 
 const STATUS: Record<DeliveryStatus, { word: string; tone: string }> = {
   on_track: { word: 'On track', tone: 'ok' },
@@ -50,13 +51,16 @@ export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, 
 
       <div className="hero-main">
         <h1 id="hero-verdict" className="hero-verdict">{head.verdict}</h1>
-        <p className="hero-detail">{head.detail}</p>
+        <p className="hero-detail">
+          {head.detail}
+          {reliable && forecast.finishInSight && <> <span className="hero-help"><Term id="finishWindow">How to read the forecast</Term></span></>}
+        </p>
         {reliable && forecast.finishInSight && <FinishWindowChart forecast={forecast} now={now} slipDays={head.slipDays} />}
       </div>
 
       <aside className={`hero-call prio-${call?.priority ?? 'info'}`} aria-label="Engineer's call">
         <span className="hero-call-head">
-          <span className="micro">Engineer's call</span>
+          <span className="micro"><Term id="engineerCall" /></span>
           {call && (
             <span className={`tag tag-${call.priority === 'box' ? 'alert' : call.priority === 'warning' ? 'warn' : 'accent'}`}>
               {CALL_TAG[call.priority]}{call.epicKey ? ` ${call.epicKey}` : ''}

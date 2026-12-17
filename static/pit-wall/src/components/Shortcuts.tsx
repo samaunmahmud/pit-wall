@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useDialog } from './useDialog';
 
-export type ShortcutAction = 'replay' | 'help' | 'next' | 'prev' | 'garage' | 'cut' | 'setup' | 'debrief' | 'refresh';
+export type ShortcutAction = 'replay' | 'help' | 'next' | 'prev' | 'garage' | 'cut' | 'setup' | 'debrief' | 'refresh' | 'tour';
 
 /** One list drives both the key handling and the help sheet, so they can't drift apart. */
 export const SHORTCUTS: { keys: string[]; label: string; action: ShortcutAction }[] = [
@@ -13,6 +13,7 @@ export const SHORTCUTS: { keys: string[]; label: string; action: ShortcutAction 
   { keys: ['d'], label: 'Debrief', action: 'debrief' },
   { keys: ['s'], label: 'Race setup', action: 'setup' },
   { keys: ['r'], label: 'Refresh the race', action: 'refresh' },
+  { keys: ['t'], label: 'Take the quick tour', action: 'tour' },
   { keys: ['?'], label: 'Show these shortcuts', action: 'help' },
 ];
 
@@ -44,7 +45,7 @@ export function useShortcuts(onAction: (a: ShortcutAction) => void, enabled: boo
   }, [enabled]);
 }
 
-export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
+export function ShortcutsHelp({ onClose, onTour }: { onClose: () => void; onTour?: () => void }) {
   const dialog = useDialog<HTMLElement>(onClose);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -69,6 +70,11 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
             <dd>Close any panel</dd>
           </div>
         </dl>
+        {onTour && (
+          <div className="keys-foot">
+            <button type="button" className="ghost-btn" onClick={onTour}>Take the quick tour</button>
+          </div>
+        )}
       </section>
     </div>
   );
