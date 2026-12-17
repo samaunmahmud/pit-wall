@@ -106,3 +106,18 @@ describe('mock race qualifying', () => {
     expect(buildMockRace(NOW, undefined, 'no_sprint').qualifying).toMatchObject({ source: 'setup', committed: 12 });
   });
 });
+
+describe('radio wording', () => {
+  it('uses the singular for one item, one blocker and one day', async () => {
+    const { generateRadioCalls } = await import('../src/domain/radio');
+    const car = {
+      epicKey: 'PIT-9', name: 'Fraud signals', progress: 0.3, pace: 0.5, tyreWear: 80, engineTemp: 20,
+      state: 'red', blockers: 1, oldestBlockerDays: 1, addedSinceStart: 1, reopens: 0, total: 10, done: 3,
+    } as unknown as import('../src/domain/types').CarTelemetry;
+    const calls = generateRadioCalls([car], null as never, new Date('2026-12-17T12:00:00Z'), { forecastReliable: false });
+    const msg = calls.find((c) => c.epicKey === 'PIT-9')!.message;
+    expect(msg).toContain('1 blocker, oldest 1 day;');
+    expect(msg).toContain('1 item added since lights out');
+    expect(msg).not.toMatch(/\b1 (items|blockers|days)\b/);
+  });
+});

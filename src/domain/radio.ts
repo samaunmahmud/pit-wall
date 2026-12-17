@@ -2,6 +2,9 @@ import { NO_FINISH_VERDICT, finishDateWords, noFinishReason } from './forecast';
 import type { QualifyingView } from './qualifying';
 import { riskScore } from './telemetry';
 import type { CarTrend, RaceTrends } from './trends';
+
+/** "1 item", "2 items", "1.5 days". */
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 import type { CarTelemetry, DatedForecast, RadioCall } from './types';
 
 /** The one call about the whole race's forecast (the others are about one epic or the sprint). */
@@ -62,8 +65,8 @@ export function generateRadioCalls(
   for (const car of ranked.slice(0, 3)) {
     if (car.state === 'green') continue;
     const parts: string[] = [];
-    if (car.blockers > 0) parts.push(`${car.blockers} blocker${car.blockers > 1 ? 's' : ''}, oldest ${car.oldestBlockerDays} days`);
-    if (car.addedSinceStart > 0) parts.push(`${car.addedSinceStart} items added since lights out`);
+    if (car.blockers > 0) parts.push(`${count(car.blockers, 'blocker')}, oldest ${count(car.oldestBlockerDays, 'day')}`);
+    if (car.addedSinceStart > 0) parts.push(`${count(car.addedSinceStart, 'item')} added since lights out`);
     if (car.pace < 0.85) parts.push(`pace ${Math.round(car.pace * 100)}% of required`);
     if (car.engineTemp >= 55) parts.push(`engine running hot, WIP is stacking up`);
     calls.push({
