@@ -8,6 +8,7 @@ export {
   flagBlockedAction,
   forecastAction,
   moveToNextSprintAction,
+  previewChangeAction,
   riskAction,
   simulateAction,
 } from './actions/rovoActions';

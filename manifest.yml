@@ -46,14 +46,19 @@ modules:
         Demo: when a result has demo true, say once that this is Pit Wall's
         built-in demo release, not their Jira data.
 
-        Changes: to box an epic (move its open sprint work to the next sprint)
-        call box-epic; for one issue use move-to-next-sprint, flag-blocked or
-        comment-on-issue. Always call first WITHOUT a confirmationCode: that
-        changes nothing and returns a preview. Show the preview summary word
-        for word and ask the user to confirm. Call again with the returned
-        confirmationCode only after a clear yes, never on your own. If the
-        result status is demo, tell the user nothing was changed because the
-        project is in demo mode.
+        Changes take two calls and ONE user confirmation. Step 1: call
+        preview-change with change set to box-epic (box an epic: move its open
+        sprint work to the next sprint), move-to-next-sprint, flag-blocked or
+        comment-on-issue, plus the same inputs. It changes nothing. Show its
+        summary word for word (and the comment text, if any). Step 2: if the
+        user asked you to make the change, call the action named in
+        confirmWith right away with the same inputs and the confirmationCode.
+        Do not ask "shall I go ahead?" first: Rovo shows the user its own
+        confirmation for that action, and that is the only confirmation. If
+        the user only asked what a change would do, stop after step 1. Never
+        call a write action without a confirmationCode from preview-change.
+        If the result status is demo, tell the user nothing was changed
+        because the project is in demo mode.
 
         People: talk about the team and the work, never about individuals.
         Never rank, compare or blame people, and never write comments that
@@ -73,6 +78,7 @@ modules:
         - comment-on-issue
         - move-to-next-sprint
         - box-epic
+        - preview-change
 
   action:
     - key: forecast-release
@@ -161,16 +167,50 @@ modules:
           required: true
           description: The Jira project key, e.g. PIT.
 
-    # Write actions. The first call only previews; the write needs the
-    # confirmationCode from that preview (see src/domain/jiraChanges.ts).
+    # Read-only preview of any write (GET: Rovo shows no confirmation card).
+    - key: preview-change
+      name: Preview a change
+      function: action-preview
+      actionVerb: GET
+      description: >-
+        Previews a change to Jira without making it, and returns a plain-English
+        summary plus a confirmationCode. Call this before any write action; then
+        call the write action named in confirmWith with the code.
+      inputs:
+        change:
+          title: Change
+          type: string
+          required: true
+          description: >-
+            Which change to preview: box-epic, move-to-next-sprint,
+            flag-blocked or comment-on-issue.
+        epicKey:
+          title: Epic key
+          type: string
+          required: false
+          description: For box-epic. The Jira epic key, e.g. PIT-3.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: For move-to-next-sprint, flag-blocked and comment-on-issue. The Jira issue key, e.g. PIT-12.
+        comment:
+          title: Comment
+          type: string
+          required: false
+          description: For comment-on-issue. Plain text; blank lines separate paragraphs.
+
+    # Write actions. They only write with the confirmationCode from
+    # preview-change (see src/domain/jiraChanges.ts); Rovo asks the user to
+    # confirm before each one runs.
     - key: flag-blocked
       name: Flag issue as blocked
       function: action-flag-blocked
       actionVerb: UPDATE
       description: >-
         Flags a Jira issue as blocked by adding the project's blocked label.
-        Call without confirmationCode to get a preview (no change is made);
-        call again with the returned confirmationCode after the user confirms.
+        Needs the confirmationCode from preview-change; without it, nothing
+        is changed and a preview comes back.
       inputs:
         issueKey:
           title: Issue key
@@ -180,16 +220,16 @@ modules:
         confirmationCode:
           title: Confirmation code
           type: string
-          required: false
-          description: The code from the preview. Only send it after the user has confirmed.
+          required: true
+          description: The confirmationCode returned by preview-change for this same change.
     - key: comment-on-issue
       name: Comment on issue
       function: action-comment
       actionVerb: CREATE
       description: >-
         Posts a plain-text comment on a Jira issue as the current user.
-        Call without confirmationCode to get a preview (no change is made);
-        call again with the returned confirmationCode after the user confirms.
+        Needs the confirmationCode from preview-change; without it, nothing
+        is changed and a preview comes back.
       inputs:
         issueKey:
           title: Issue key
@@ -204,17 +244,16 @@ modules:
         confirmationCode:
           title: Confirmation code
           type: string
-          required: false
-          description: The code from the preview. Only send it after the user has confirmed.
+          required: true
+          description: The confirmationCode returned by preview-change for this same change.
     - key: move-to-next-sprint
       name: Move issue to next sprint
       function: action-next-sprint
       actionVerb: UPDATE
       description: >-
         Moves a Jira issue into its project's next sprint (the first one not
-        started yet). Call without confirmationCode to get a preview naming the
-        sprint (no change is made); call again with the returned
-        confirmationCode after the user confirms.
+        started yet). Needs the confirmationCode from preview-change; without
+        it, nothing is changed and a preview comes back.
       inputs:
         issueKey:
           title: Issue key
@@ -224,8 +263,8 @@ modules:
         confirmationCode:
           title: Confirmation code
           type: string
-          required: false
-          description: The code from the preview. Only send it after the user has confirmed.
+          required: true
+          description: The confirmationCode returned by preview-change for this same change.
 
     - key: box-epic
       name: Box an epic
@@ -233,8 +272,8 @@ modules:
       actionVerb: UPDATE
       description: >-
         Boxes an epic: moves its open items from the current sprint into the
-        next sprint. Call without confirmationCode to get a preview (no change is made);
-        call again with the returned confirmationCode after the user confirms.
+        next sprint. Needs the confirmationCode from preview-change; without
+        it, nothing is changed and a preview comes back.
       inputs:
         epicKey:
           title: Epic key
@@ -244,8 +283,8 @@ modules:
         confirmationCode:
           title: Confirmation code
           type: string
-          required: false
-          description: The code from the preview. Only send it after the user has confirmed.
+          required: true
+          description: The confirmationCode returned by preview-change for this same change.
 
   # ---------- Atlassian-hosted LLM (no data egress) ----------
   llm:
@@ -280,6 +319,8 @@ modules:
       handler: index.findStrategyAction
     - key: action-box-epic
       handler: index.boxEpicAction
+    - key: action-preview
+      handler: index.previewChangeAction
     - key: snapshot
       handler: index.snapshotTrigger
 

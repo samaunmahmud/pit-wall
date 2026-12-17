@@ -21,8 +21,9 @@ import { isDemo } from './raceService';
 export const DEMO_NOTHING_CHANGED = 'Demo mode: nothing was changed in Jira.';
 
 export const CONFIRM_INSTRUCTION =
-  'Nothing has changed yet. Show the user the summary (and the comment text, if any) and ask them to confirm. ' +
-  'Only if they clearly say yes, call this action again with the same inputs plus this confirmationCode.';
+  'Nothing has changed yet. Show the user the summary (and the comment text, if any). ' +
+  'If the user asked for this change, call the write action named in confirmWith with the same inputs plus this confirmationCode: ' +
+  'Rovo then asks the user to confirm, and that is the only confirmation. If they only asked what would happen, stop here.';
 
 export interface ChangePreview {
   issueKey: string;

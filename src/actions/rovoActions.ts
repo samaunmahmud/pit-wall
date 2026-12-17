@@ -38,6 +38,8 @@ interface ActionPayload {
   epicKey?: string;
   comment?: string;
   confirmationCode?: string;
+  /** preview-change: which write action to preview. */
+  change?: string;
   context?: unknown;
 }
 
@@ -174,10 +176,17 @@ export const draftUpdateAction = (payload: ActionPayload) => guarded(async () =>
 });
 
 // ---------- Write actions: preview first, write only with the echoed code ----------
+
+/** Names the write action a preview belongs to, so the agent knows what to call with the code. */
+async function confirmWith<T>(action: WriteAction, result: Promise<T>): Promise<T & { confirmWith?: WriteAction }> {
+  const r = await result;
+  const pending = !!r && typeof r === 'object' && (r as { status?: unknown }).status === 'needs_confirmation';
+  return (pending ? { ...r, confirmWith: action } : r) as T & { confirmWith?: WriteAction };
+}
 // In demo mode (or for DEMO-* keys) the same handshake runs, but nothing is written.
 
 /** Adds the project's blocked label to one issue (after confirmation). */
-export const flagBlockedAction = (payload: ActionPayload) => guarded(async () => {
+export const flagBlockedAction = (payload: ActionPayload) => confirmWith('flag-blocked', guarded(async () => {
   const issueKey = normalizeIssueKey(payload.issueKey);
   const demo = await isDemoTarget(issueKey);
   // The label comes from the issue's own project setup, so read that first.
@@ -186,19 +195,19 @@ export const flagBlockedAction = (payload: ActionPayload) => guarded(async () =>
   return confirmThenWrite(plan, payload.confirmationCode, async () => {
     if (plan.ok) await addIssueLabel(plan.change.issueKey, plan.change.label!);
   }, demo);
-});
+}));
 
 /** Posts a comment on one issue as the user (after confirmation). */
-export const commentAction = (payload: ActionPayload) => guarded(async () => {
+export const commentAction = (payload: ActionPayload) => confirmWith('comment-on-issue', guarded(async () => {
   const demo = await isDemoTarget(normalizeIssueKey(payload.issueKey));
   const plan = planComment(payload.issueKey, payload.comment);
   return confirmThenWrite(plan, payload.confirmationCode, async () => {
     if (plan.ok) await addIssueComment(plan.change.issueKey, toAdf(plan.change.text!));
   }, demo);
-});
+}));
 
 /** Moves one issue into the project's next (not yet started) sprint, after confirmation. */
-export const moveToNextSprintAction = (payload: ActionPayload) => guarded(async () => {
+export const moveToNextSprintAction = (payload: ActionPayload) => confirmWith('move-to-next-sprint', guarded(async () => {
   const issueKey = normalizeIssueKey(payload.issueKey);
   const demo = await isDemoTarget(issueKey);
   // Looked up again on the confirming call: if the next sprint changed, the code won't match.
@@ -207,7 +216,32 @@ export const moveToNextSprintAction = (payload: ActionPayload) => guarded(async 
   return confirmThenWrite(plan, payload.confirmationCode, async () => {
     if (plan.ok) await moveIssueToSprint(plan.change.sprintId!, plan.change.issueKey);
   }, demo);
-});
+}));
 
 /** Boxes an epic: its open items in the current sprint move to the next sprint, after confirmation. */
-export const boxEpicAction = (payload: ActionPayload) => guarded(() => boxEpic(payload.epicKey ?? payload.issueKey, payload.confirmationCode));
+export const boxEpicAction = (payload: ActionPayload) =>
+  confirmWith('box-epic', guarded(() => boxEpic(payload.epicKey ?? payload.issueKey, payload.confirmationCode)));
+
+/** The write actions preview-change can preview, by their manifest key. */
+export const WRITE_ACTIONS = ['box-epic', 'move-to-next-sprint', 'flag-blocked', 'comment-on-issue'] as const;
+type WriteAction = (typeof WRITE_ACTIONS)[number];
+
+const isWriteAction = (v: unknown): v is WriteAction => typeof v === 'string' && (WRITE_ACTIONS as readonly string[]).includes(v);
+
+/**
+ * The read-only half of every write: a preview with its confirmation code. A
+ * GET action, so Rovo shows no review card for it. The user's one confirmation
+ * is then Rovo's own card on the write action (UPDATE/CREATE), which only writes
+ * with this code. Any confirmationCode sent here is ignored: this never writes.
+ */
+export const previewChangeAction = async (payload: ActionPayload) => {
+  const change = typeof payload.change === 'string' ? payload.change.trim().toLowerCase() : payload.change;
+  if (!isWriteAction(change)) {
+    return { status: 'invalid', reason: `change must be one of: ${WRITE_ACTIONS.join(', ')}.` };
+  }
+  const inputs = { ...payload, confirmationCode: undefined };
+  return change === 'box-epic' ? await boxEpicAction(inputs)
+    : change === 'move-to-next-sprint' ? await moveToNextSprintAction(inputs)
+    : change === 'flag-blocked' ? await flagBlockedAction(inputs)
+    : await commentAction(inputs);
+};
