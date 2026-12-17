@@ -125,3 +125,11 @@ Total MUST ≈ 62 hours across Wed evening to Sat.
 - **Fri 18:** W1–W4, Phase 3 design finish. **Checkpoint B** (evening). Feature freeze 23:59.
 - **Sat 19:** Phase 4 package, final production deploy, data state for recording. **Checkpoint C** (video).
 - **Sun 20:** **Checkpoint D**: Devpost form, submit by 18:00 GMT. Production is then frozen.
+
+## 5. Progress
+
+### Wed 16 Dec (evening)
+- Done and pushed: demo race (1.2), optimiser (W2), box an epic with preview, confirm and undo (W4, UI + Rovo), replay that rebuilds history from Jira and plays radio calls on their day (W3), panel error boundaries (1.6), day-resolved forecast, telemetry fixes for single-assignee projects and unstarted epics, `read:jira-user` dropped, Rovo prompt and starters rewritten (1.5, offline part).
+- Tests: 370 passing.
+- Deployed: development v4.2.0; production v2.2.0 (first production deploy, not installed yet).
+- Waiting on Checkpoint A: install link, edition and Rovo check, second clean site, PIT moved to the production install, then the in-Jira checks (1.3, 1.5 live).
