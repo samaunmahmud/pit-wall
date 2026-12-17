@@ -17,6 +17,8 @@ export interface RaceInputs {
   sprint?: ActiveSprint | null;
   now: Date;
   source: RaceState['source'];
+  /** True when only the newest work items were loaded (a project too big for one load). */
+  truncated?: boolean;
 }
 
 /**
@@ -24,8 +26,8 @@ export interface RaceInputs {
  * live service and mock mode, so both always produce the same shape and notices.
  */
 export function assembleRaceState(input: RaceInputs): RaceState {
-  const { config, epics, items, throughput, weeklyScopeGrowth, now, source, sprint = null } = input;
-  const notices = assessRace({ epics, items, throughput });
+  const { config, epics, items, throughput, weeklyScopeGrowth, now, source, sprint = null, truncated = false } = input;
+  const notices = assessRace({ epics, items, throughput, truncated });
   const cars = computeCarTelemetry(epics, items, {
     raceStart: config.raceStart,
     targetDate: config.targetDate,

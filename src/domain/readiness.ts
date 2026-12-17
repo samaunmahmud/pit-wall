@@ -15,9 +15,11 @@ export interface ReadinessInput {
   items: WorkItem[];
   /** Weekly completed counts over the throughput window, oldest first. */
   throughput: number[];
+  /** True when the project was too big to load whole and only the newest items were read. */
+  truncated?: boolean;
 }
 
-export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNotice[] {
+export function assessRace({ epics, items, throughput, truncated = false }: ReadinessInput): RaceNotice[] {
   if (epics.length === 0) {
     return [{
       code: 'no_epics',
@@ -66,6 +68,15 @@ export function assessRace({ epics, items, throughput }: ReadinessInput): RaceNo
         activeWeeks === weeks
           ? `This project only has ${plural(weeks, 'week')} of history so far. Treat the dates as rough until more laps are in.`
           : `Only ${activeWeeks} of the last ${plural(weeks, 'week')} had completed work. Treat the dates as rough until more laps are in.`,
+    });
+  }
+
+  if (truncated) {
+    notices.push({
+      code: 'partial_data',
+      severity: 'warning',
+      title: 'Big project: newest work only',
+      detail: `This project has more work items than Pit Wall reads in one go, so it loaded the newest ${items.length.toLocaleString('en-GB')}. Older items are usually long finished, so pace and the forecast hold, but epics that started long ago may show less progress than they have.`,
     });
   }
 

@@ -5,6 +5,7 @@ import type { Epic, WorkItem } from '../domain/types';
 import type { ActiveSprint } from '../domain/qualifying';
 import { SPRINT_MOVE_BATCH, pickNextSprint, type AdfDoc, type FutureSprint, type SprintMove } from '../domain/jiraChanges';
 import { describeReport, emptyReport, toEpic, toWorkItem, type RawIssue } from './mapping';
+import { pagingExhausted, WORK_ITEMS_LIMIT, type PagingLimit } from './paging';
 import {
   describeSprintReport,
   findSprintFieldId,
@@ -53,11 +54,27 @@ async function toJiraError(res: { status: number; text(): Promise<string> }): Pr
 
 const FIELDS = ['summary', 'status', 'issuetype', 'parent', 'created', 'resolutiondate', 'assignee', 'labels'];
 
-async function searchJql<T = RawIssue>(jql: string, as: Requester, expandChangelog = false, fields = FIELDS): Promise<T[]> {
+interface SearchPage<T> {
+  issues: T[];
+  /** True when the search stopped at its limit with more pages left. */
+  truncated: boolean;
+}
+
+async function searchJqlPaged<T = RawIssue>(
+  jql: string,
+  as: Requester,
+  expandChangelog = false,
+  fields = FIELDS,
+  limit: PagingLimit | null = null,
+): Promise<SearchPage<T>> {
   const out: T[] = [];
   let nextPageToken: string | undefined;
   const client = as === 'app' ? api.asApp() : api.asUser();
+  const started = Date.now();
   do {
+    if (limit && out.length > 0 && pagingExhausted(out.length, Date.now() - started, limit)) {
+      return { issues: out, truncated: true };
+    }
     const res = await client.requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -74,7 +91,11 @@ async function searchJql<T = RawIssue>(jql: string, as: Requester, expandChangel
     out.push(...(body.issues ?? []));
     nextPageToken = body.isLast ? undefined : body.nextPageToken;
   } while (nextPageToken);
-  return out;
+  return { issues: out, truncated: false };
+}
+
+async function searchJql<T = RawIssue>(jql: string, as: Requester, expandChangelog = false, fields = FIELDS): Promise<T[]> {
+  return (await searchJqlPaged<T>(jql, as, expandChangelog, fields)).issues;
 }
 
 export async function fetchEpics(projectKey: string, as: Requester = 'user'): Promise<Epic[]> {
@@ -82,18 +103,36 @@ export async function fetchEpics(projectKey: string, as: Requester = 'user'): Pr
   return raw.map(toEpic);
 }
 
+export interface WorkItemsLoad {
+  /** Oldest first. */
+  items: WorkItem[];
+  /** True when the project was too big to read in one load; the oldest items were left out. */
+  truncated: boolean;
+}
+
+/**
+ * The project's work items, oldest first. Paged newest first, so on a project too
+ * big for one load (paging.ts) it's the oldest, mostly finished, items that are
+ * left out rather than the open work the race is about.
+ */
 export async function fetchWorkItems(
   projectKey: string,
   as: Requester = 'user',
   rules: BlockedRules = DEFAULT_BLOCKED_RULES,
-): Promise<WorkItem[]> {
-  const raw = await searchJql(`project = "${projectKey}" AND issuetype != Epic ORDER BY created ASC`, as, true);
+): Promise<WorkItemsLoad> {
+  const { issues, truncated } = await searchJqlPaged(
+    `project = "${projectKey}" AND issuetype != Epic ORDER BY created DESC`,
+    as,
+    true,
+    FIELDS,
+    WORK_ITEMS_LIMIT,
+  );
   const report = emptyReport();
   const now = new Date();
-  const items = raw.map((r) => toWorkItem(r, report, now, rules));
+  const items = issues.reverse().map((r) => toWorkItem(r, report, now, rules));
   // Counts only, never issue content or people, so it is safe in forge logs.
-  console.log(describeReport(projectKey, report));
-  return items;
+  console.log(`${describeReport(projectKey, report)}${truncated ? ' truncated=true' : ''}`);
+  return { items, truncated };
 }
 
 /**

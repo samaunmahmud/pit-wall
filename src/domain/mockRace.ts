@@ -80,6 +80,7 @@ export const MOCK_DATA_SCENARIOS = [
   'clustered',
   'no_sprint',
   'no_finish',
+  'big_project',
 ] as const;
 export type MockDataScenario = (typeof MOCK_DATA_SCENARIOS)[number];
 
@@ -200,6 +201,8 @@ export function buildMockRace(now = new Date(), config?: RaceConfig, scenario: M
     weeklyScopeGrowth: mockScopeGrowth(scenario, throughput),
     now,
     source: 'mock',
+    // Same race, flagged as cut at the load limit, to show the notice.
+    truncated: scenario === 'big_project',
   });
 }
 

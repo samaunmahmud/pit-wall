@@ -24,7 +24,7 @@ function scopeGrowth(items: WorkItem[], raceStart: string, windowWeeks: number, 
 export async function loadRace(projectKey: string, as: Requester = 'user') {
   // The blocked rules live in the config, so it loads before the issues are mapped.
   const stored = await getRaceConfig(projectKey);
-  const [epics, items] = await Promise.all([
+  const [epics, { items, truncated }] = await Promise.all([
     fetchEpics(projectKey, as),
     fetchWorkItems(projectKey, as, { statuses: stored.blockedStatuses, labels: stored.blockedLabels }),
   ]);
@@ -36,7 +36,7 @@ export async function loadRace(projectKey: string, as: Requester = 'user') {
     config.throughputWeeks,
     now,
   );
-  return { config, epics, items, throughput, now };
+  return { config, epics, items, throughput, now, truncated };
 }
 
 /**
@@ -56,7 +56,7 @@ export async function isDemo(projectKey: string, as: Requester = 'user'): Promis
 export async function getRaceState(projectKey: string, as: Requester = 'user'): Promise<RaceState> {
   if (await isDemo(projectKey, as)) return buildDemoRace(projectKey);
   // The sprint doesn't depend on the race setup, so it loads alongside everything else.
-  const [{ config, epics, items, throughput, now }, sprint] = await Promise.all([
+  const [{ config, epics, items, throughput, now, truncated }, sprint] = await Promise.all([
     loadRace(projectKey, as),
     fetchActiveSprint(projectKey, as),
   ]);
@@ -69,6 +69,7 @@ export async function getRaceState(projectKey: string, as: Requester = 'user'): 
     weeklyScopeGrowth: scopeGrowth(items, config.raceStart, config.throughputWeeks, now),
     now,
     source: 'live',
+    truncated,
   });
 }
 

@@ -121,6 +121,7 @@ describe('mock scenarios', () => {
     clustered: [],
     no_sprint: [],
     no_finish: [],
+    big_project: ['partial_data'],
   };
 
   for (const scenario of MOCK_DATA_SCENARIOS) {
@@ -128,4 +129,18 @@ describe('mock scenarios', () => {
       expect(codes(buildMockRace(now, undefined, scenario).notices)).toEqual(expected[scenario]);
     });
   }
+});
+
+describe('assessRace on a project too big to load whole', () => {
+  it('warns that only the newest items were read, without blocking the forecast', () => {
+    const n = assessRace({ epics, items: [item()], throughput: [2, 3, 1, 4], truncated: true });
+    expect(codes(n)).toEqual(['partial_data']);
+    expect(n[0]!.severity).toBe('warning');
+    expect(n[0]!.detail).toContain('newest 1');
+    expect(hasReliableForecast(n)).toBe(true);
+  });
+
+  it('says nothing when the load was whole', () => {
+    expect(assessRace({ epics, items: [item()], throughput: [2, 3, 1, 4], truncated: false })).toEqual([]);
+  });
 });

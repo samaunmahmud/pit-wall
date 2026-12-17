@@ -122,7 +122,7 @@ export interface RadioCall {
   createdAt: string;
 }
 
-export type RaceNoticeCode = 'no_epics' | 'no_work' | 'no_history' | 'thin_history' | 'chequered_flag' | 'unlinked_work';
+export type RaceNoticeCode = 'no_epics' | 'no_work' | 'no_history' | 'thin_history' | 'chequered_flag' | 'unlinked_work' | 'partial_data';
 
 /** Why the race view is empty or less trustworthy than usual. See domain/readiness.ts. */
 export interface RaceNotice {
