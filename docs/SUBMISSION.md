@@ -1,0 +1,77 @@
+# Pit Wall: submission notes (Codegeist 2026)
+
+Category: **Apps for Software Teams**. Bonus entries: **Best Agents** (Rovo agent with reusable actions).
+
+## For judges: install and try it in 3 minutes
+
+1. Open the installation link: **`<INSTALL LINK — to be added>`** and install Pit Wall on a Jira site where you're an admin.
+2. Open any Jira project → **Apps → Pit Wall** (project page).
+3. **Project with epics and some finished work:** the wall loads your live race straight away.
+   **Empty or new project:** press **Load demo race**. A banner shows you're in demo mode; everything works, nothing is written to your Jira. **Exit demo** returns to your live project.
+4. The tour (3 steps) explains the screen. Then try:
+   - **Find a way to make the date** (Strategy call): the cheapest move that makes the target date likely.
+   - Click an epic → **garage** → **Box this epic → next sprint**: preview, confirm, then **Undo** in the toast.
+   - **Replay** on the circuit: the last two weeks, day by day, with the radio calls from each day.
+   - **Debrief**: a stakeholder update in plain business language, ready to copy.
+5. **Rovo (optional, if your site has Rovo):** open Rovo chat → agent **Race Engineer** → "Are we going to make the release date?"
+
+Rovo is a bonus layer: every feature above works in the app without it.
+
+## The problem
+
+Every release is a race against a date, and most teams drive blind. Engineering leads find out about a slip when it's already happened. Dates come from gut feel, a single "expected" date hides the risk, and nobody can say which epic is dragging the release or what cutting it would buy.
+
+## Who it's for
+
+Engineering leads, delivery managers and product owners running a release in Jira, who need to answer three questions every week: **will we make it, what's in the way, and what should we change.**
+
+## What it does
+
+- **Hero:** the chance of making the target date, in one number, with the finish window (P50 / P85 / P95) from 10,000 Monte Carlo simulations of the team's real weekly throughput and scope growth, and the single most urgent call.
+- **Timing tower + circuit:** every epic is a car, ranked by progress. Three team-level gauges: **pace** (progress against the plan line), **tyre wear** (blockers and their age, reopens, scope added after the start) and **engine temp** (work-in-progress pressure). A ghost car drives the plan line.
+- **Team radio:** rule-based alerts from the data, with optional voice.
+- **Strategy call:** box (cut) epics or change capacity and the forecast reruns live. **Find a way to make the date** searches for the cheapest strategy that reaches 85% on time.
+- **Act in one click:** box an epic from its garage: its open sprint work moves to the next sprint, with a preview, a confirmation and an undo.
+- **Qualifying:** is this sprint's commitment realistic at the team's real pace?
+- **Replay:** two weeks of race history, rebuilt from Jira dates on day one and kept by a daily snapshot.
+- **Debrief:** a stakeholder update in plain language, plus an AI race report from Forge LLMs with a deterministic fallback.
+- **Rovo Race Engineer:** an agent with 9 actions: forecast, risk radar, simulate strategy, find strategy, draft update, flag blocked, comment, move to next sprint, box epic. Write actions return a preview and only write when the user confirms with the preview's code.
+- **Demo race:** for empty projects, so anyone can try every feature in seconds without touching their data.
+
+## Principles
+
+- **Numbers come from deterministic code, never from the LLM.** The LLM only rephrases facts the engine produced; every number is computed and tested.
+- **Team-level only.** No signal ranks or singles out a person. Engine temp measures how much work is in flight across the team, not who is slow.
+- **Runs on Atlassian.** Forge functions, Forge storage and Forge LLMs; no external services, no data egress.
+- **Safe writes.** Every write has a preview and an explicit confirmation, box has an undo, and demo mode refuses every write on the server.
+
+## How it's built
+
+- **Forge** (Node.js 22): Jira project page (Custom UI, React 18 + Vite), resolvers, a daily scheduled trigger, Forge storage (KVS), Forge LLMs, a `rovo:agent` and 9 `action` modules.
+- **Clean layers:** a pure TypeScript domain (forecast, telemetry, strategy, optimiser, replay, radio, qualifying) shared by the UI, the resolvers and the Rovo actions, so all three always agree. Jira payloads are mapped to domain types at the edge.
+- **Tests:** 380 unit tests (vitest) over the domain, the Jira mapping, paging limits, resolvers and Rovo actions.
+- **Robustness:** typed failures with plain-language copy, an error boundary around every panel, loading skeletons, a 2,000-item / 12-second cap on big projects with an on-screen notice, keyboard shortcuts, reduced-motion support, and layouts checked at 1440, 1150 and 390 px.
+
+## Scopes and why each is needed
+
+| Scope | Used for |
+|---|---|
+| `read:jira-work` | Read the project's epics and work items (issue search with changelog), and the field list to find the Sprint field |
+| `write:jira-work` | Rovo write actions after confirmation: add a "blocked" label, add a comment |
+| `storage:app` | Race setup, daily telemetry snapshots, the per-project demo flag |
+| `read:board-scope:jira-software`, `read:project:jira` | Find the project's boards, to find the next sprint |
+| `read:sprint:jira-software` | List future sprints |
+| `write:sprint:jira-software` | Box an epic (move its open sprint work to the next sprint) and undo it |
+
+Forge LLMs (`llm` module) words the race report. If it's unavailable, the report falls back to deterministic text.
+
+## Known limits
+
+- Rovo needs a site with Rovo enabled; the app is fully usable without it.
+- Box an epic needs a board with a future sprint.
+- Very large projects (over 2,000 work items) load the newest 2,000 and say so on screen.
+- Teamwork Graph (cross-team dependencies) was cut for this deadline: the scope it needs is restricted.
+
+## What's next
+
+Multi-team race control for leadership, forecast calibration from past snapshots against actual outcomes ("car setup"), a Confluence debrief page, and a Marketplace listing.

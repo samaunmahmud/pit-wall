@@ -1,0 +1,57 @@
+# Demo video script (target 4:30, hard limit 5:00)
+
+Recorded at 1440×900 (or 1920×1080), Jira in a clean browser profile, notifications off, cursor highlight on.
+Numbers in [brackets] drift with the daily seed tick: read them off the screen on recording day and say what you see.
+
+## Before recording: checklist
+
+- [ ] Production build installed on PIT (the page title has no "(DEVELOPMENT)")
+- [ ] Race setup on PIT: target **31 Jan 2027** (re-check Saturday morning: on-time should sit between 40% and 60%; move the target a week if not)
+- [ ] Note the epic the optimiser picks on PIT ([PIT-78 Fraud signals] on 16 Dec) and its result ([~97%])
+- [ ] A future sprint exists on the PIT board (for Box + Undo)
+- [ ] Tour already seen in this browser (or record it on purpose in shot 3)
+- [ ] Rovo: tested once before recording; if it isn't available, skip shot 9 and use the spare 30 seconds on replay
+- [ ] Second, empty site open in another tab for the demo-race shot
+- [ ] Voice radio muted unless it's the voice shot
+
+## Shot list and voice-over
+
+**1. Hook (0:00–0:20)**: the wall on PIT, hero in red, engineer's call visible.
+> "Every release is a race against a date, and most teams drive it blind. This is Pit Wall: race strategy for your Jira project."
+
+**2. Problem (0:20–0:40)**: slow push in on the hero number.
+> "Leads find out about a slip when it's already happened. A single 'expected' date hides the risk. Pit Wall answers three questions in ten seconds: will we make it, what's in the way, and what should we change."
+
+**3. The hero (0:40–1:15)**: point at the percentage, drag across the finish window.
+> "This number is our chance of making the 31st of January: [49] percent. It isn't a guess. Pit Wall replays the team's real weekly throughput ten thousand times, with scope growth, and counts how many races finish in time. Drag across the window and you get the odds for any week. P85, the date I'd actually commit to, is [date]."
+
+**4. Telemetry (1:15–1:55)**: tower, then the circuit with the ghost car, hover a gauge tooltip.
+> "Every epic is a car. The timing tower ranks them by progress. Pace compares progress to the plan line, which is the ghost car on the circuit. Tyre wear is friction: blockers and how long they've waited, reopened work, scope added after the start. Engine temp is work-in-progress pressure, and it's team-level only. Pit Wall never ranks people."
+
+**5. Radio and garage (1:55–2:25)**: click the red epic, garage opens.
+> "The radio picks out what changed. [Fraud signals] is boxed red: [four] blockers, pace well under plan. Its garage shows what's wearing it down, and the next steps."
+
+**6. Strategy (2:25–3:05)**: Strategy call → Find a way to make the date.
+> "So what do we do? A what-if: box an epic or change capacity, and the forecast reruns. Or let Pit Wall search: 'Find a way to make the date'. The cheapest call is to box [Fraud signals]: on-time goes from [49] to [97] percent."
+
+**7. Act (3:05–3:35)**: garage → Box this epic → preview → confirm → toast → Undo.
+> "And I can act on it here. Box this epic: a preview of exactly which items move to the next sprint, a confirm, done. Changed my mind? Undo puts them back."
+
+**8. Replay (3:35–3:55)**: Replay 12 days, radio calls arriving on their days.
+> "Replay shows the last two weeks, day by day, with each alert on the day it fired. It's rebuilt from Jira history, so it works on the first day you install."
+
+**9. Race Engineer in Rovo (3:55–4:25)**: Rovo chat, Race Engineer, "Are we going to make the release date?"
+> "The same engine is a Rovo agent. Ask the Race Engineer if we'll make it: it calls Pit Wall's actions and answers with the same numbers. Its write actions always preview first and only act when you confirm."
+
+**10. Close (4:25–4:45)**: empty site → Load demo race → wall appears.
+> "On a brand-new project, one click loads a demo race, so anyone can try it. Pit Wall runs entirely on Atlassian: Forge, Forge storage and Forge LLMs, with nothing leaving the platform. Every release is a race. Now you've got a pit wall."
+
+## If time is short (cut in this order)
+1. Shot 8 (replay) down to 10 seconds
+2. Shot 2 merged into shot 1
+3. Shot 9 (Rovo) if it isn't available on the site
+
+## After recording
+- [ ] Under 5:00, audio levels checked, no personal tabs or emails visible
+- [ ] Upload to YouTube as **public**, title "Pit Wall: race strategy for Jira releases (Codegeist 2026)"
+- [ ] Link in the Devpost form and in the README
