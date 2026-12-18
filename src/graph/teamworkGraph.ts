@@ -64,12 +64,24 @@ export async function fetchRaceContext(projectKey: string, cloudId: string | und
   if (!cloudId || withIds.length === 0) return { available: false, epics: [] };
   try {
     const res = await api.asUser().requestTeamworkGraph(buildEpicLinksQuery(cloudId, withIds));
-    const body = (await res.json()) as { data?: Record<string, HierarchyField | null> | null; errors?: { message?: string }[] };
+    const body = (await res.json()) as {
+      data?: Record<string, HierarchyField | null> | null;
+      errors?: { message?: string; path?: (string | number)[]; extensions?: { errorType?: string; classification?: string } }[];
+    };
     if (!body.data) {
       console.warn(`Teamwork Graph ${projectKey}: no data (${body.errors?.map((e) => e.message).join('; ') ?? 'no errors given'})`);
       return { available: false, epics: [] };
     }
-    if (body.errors?.length) console.warn(`Teamwork Graph ${projectKey}: partial errors: ${body.errors.length}`);
+    if (body.errors?.length) {
+      // Distinct messages, the field they hit and their type: no issue content, only ARIs at most.
+      const kinds = new Map<string, number>();
+      for (const e of body.errors) {
+        const field = String(e.path?.[0] ?? '?').replace(/_\d+$/, '');
+        const k = `${field}: ${e.extensions?.errorType ?? e.extensions?.classification ?? ''} ${(e.message ?? '').slice(0, 160)}`;
+        kinds.set(k, (kinds.get(k) ?? 0) + 1);
+      }
+      console.warn(`Teamwork Graph ${projectKey}: partial errors: ${body.errors.length}; ${[...kinds].map(([k, n]) => `${n}× ${k}`).join(' | ')}`);
+    }
     const perEpic = parseEpicLinks(body.data, withIds);
     const refs = new Map((await fetchIssueRefs(perEpic.flatMap((p) => p.links.map((l) => l.issueId)))).map((r) => [r.id, r]));
     const out: EpicContext[] = [];
@@ -82,7 +94,8 @@ export async function fetchRaceContext(projectKey: string, cloudId: string | und
       if (c) out.push(c);
     }
     // Counts only, so it is safe in forge logs.
-    console.log(`Teamwork Graph ${projectKey}: epics=${withIds.length} withLinks=${out.length} links=${out.reduce((n, c) => n + c.links.length, 0)}`);
+    const raw = perEpic.map((p) => `${p.epicKey}:${p.links.map((l) => l.relation).join('+') || '-'}`).join(' ');
+    console.log(`Teamwork Graph ${projectKey}: epics=${withIds.length} withLinks=${out.length} links=${out.reduce((n, c) => n + c.links.length, 0)} graph=[${raw}] resolved=${refs.size}`);
     return { available: true, epics: out };
   } catch (err) {
     console.warn(`Teamwork Graph ${projectKey}: unavailable`, err);
