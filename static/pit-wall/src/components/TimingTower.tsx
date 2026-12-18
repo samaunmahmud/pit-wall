@@ -67,7 +67,11 @@ export function TimingTower({ cars, trends, context, selected, onSelect, onOpen 
                     <span className="epic-name">{c.name}</span>
                     <span className="epic-meta">
                       <span className="epic-key">{c.epicKey}</span>
-                      <span className={`tag tag-sm tag-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
+                      {c.state === 'green' ? (
+                        <span className="sr-only">{STATE.green.word}</span>
+                      ) : (
+                        <span className={`tag tag-sm tag-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
+                      )}
                       {context?.[c.epicKey] && <ContextChip ctx={context[c.epicKey]!} />}
                     </span>
                   </span>
