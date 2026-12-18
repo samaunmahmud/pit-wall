@@ -6,7 +6,7 @@ Numbers in [brackets] drift with the daily seed tick: read them off the screen o
 ## Before recording: checklist
 
 - [ ] Production build installed on PIT (the page title has no "(DEVELOPMENT)")
-- [ ] Race setup on PIT: target **28 Jan 2027** (17 Dec on production: 61% on time, likely finish 1 Feb, +4 days; re-check Saturday morning, aim for 50–65%, move the target a few days if not)
+- [ ] Race setup on PIT: target **28 Jan 2027** (set it in Race setup so it is stored, not the automatic default. 18 Dec, engine on live PIT data: 43% on time, likely finish 2 Feb, +5 days; 29 Jan would give 58%. Re-check Saturday morning, aim for 50–65%, move the target a few days if not)
 - [ ] Note the epic the optimiser picks on PIT (the hero said box PIT-49 and PIT-28 on 17 Dec) and its result
 - [ ] A future sprint exists on the PIT board (for Box + Undo)
 - [ ] Tour already seen in this browser (or record it on purpose in shot 3)
