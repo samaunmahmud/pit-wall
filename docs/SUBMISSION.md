@@ -36,7 +36,7 @@ Engineering leads, delivery managers and product owners running a release in Jir
 - **Qualifying:** is this sprint's commitment realistic at the team's real pace?
 - **Replay:** two weeks of race history, rebuilt from Jira dates on day one and kept by a daily snapshot.
 - **Debrief:** a stakeholder update in plain language, plus an AI race report from Forge LLMs with a deterministic fallback.
-- **Rovo Race Engineer:** an agent with 9 actions: forecast, risk radar, simulate strategy, find strategy, draft update, flag blocked, comment, move to next sprint, box epic. Write actions return a preview and only write when the user confirms with the preview's code.
+- **Rovo Race Engineer:** an agent with 10 actions: forecast, risk radar, simulate strategy, find strategy, draft update, preview change, flag blocked, comment, move to next sprint, box epic. A write starts with the read-only preview, which returns a plain-English summary and a code; the write action only writes with that code, and Rovo's own confirmation card is the single confirmation.
 - **Demo race:** for empty projects, so anyone can try every feature in seconds without touching their data.
 
 ## Principles
@@ -48,9 +48,9 @@ Engineering leads, delivery managers and product owners running a release in Jir
 
 ## How it's built
 
-- **Forge** (Node.js 22): Jira project page (Custom UI, React 18 + Vite), resolvers, a daily scheduled trigger, Forge storage (KVS), Forge LLMs, a `rovo:agent` and 9 `action` modules.
+- **Forge** (Node.js 22): Jira project page (Custom UI, React 18 + Vite), resolvers, a daily scheduled trigger, Forge storage (KVS), Forge LLMs, a `rovo:agent` and 10 `action` modules.
 - **Clean layers:** a pure TypeScript domain (forecast, telemetry, strategy, optimiser, replay, radio, qualifying) shared by the UI, the resolvers and the Rovo actions, so all three always agree. Jira payloads are mapped to domain types at the edge.
-- **Tests:** 380 unit tests (vitest) over the domain, the Jira mapping, paging limits, resolvers and Rovo actions.
+- **Tests:** 387 unit tests (vitest) over the domain, the Jira mapping, paging limits, resolvers and Rovo actions.
 - **Robustness:** typed failures with plain-language copy, an error boundary around every panel, loading skeletons, a 2,000-item / 12-second cap on big projects with an on-screen notice, keyboard shortcuts, reduced-motion support, and layouts checked at 1440, 1150 and 390 px.
 
 ## Scopes and why each is needed

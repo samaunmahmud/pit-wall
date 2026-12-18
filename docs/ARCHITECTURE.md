@@ -10,7 +10,7 @@
                               raceService.ts  (orchestration)
                                     │
      ┌──────────────┬───────────────┼───────────────┬──────────────┐
-  jira/client   graph/teamworkGraph  llm/raceEngineer  storage/snapshots
+  jira/client   graph/teamworkGraph*  llm/raceEngineer  storage/snapshots
      │                                                    
      └──────────────────► domain/  (pure, no Forge imports, shared with UI)
                           forecast · telemetry · strategy · radio · config · mockRace
@@ -42,7 +42,7 @@ A Monte Carlo simulation over historical weekly throughput (sampled with replace
 
 ## Platform constraints
 
-- Teamwork Graph API: preview, user context only (`api.asUser().requestTeamworkGraph`). Not callable from scheduled triggers.
+- Teamwork Graph API: preview, user context only (`api.asUser().requestTeamworkGraph`). Not callable from scheduled triggers. *The adapter is kept but not wired in: cross-team dependencies were cut for this release because the scope they need is restricted.
 - Forge LLMs: preview; requires the `llm` manifest module (major version bump).
 - `@forge/bridge` throws outside a Jira iframe, so the UI imports it lazily and falls back to mock data.
 
