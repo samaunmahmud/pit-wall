@@ -82,12 +82,19 @@ export function QualifyingPanel({ qualifying, onOpenSetup }: {
  * (85%) number, amber up to the likely (50%) number, red beyond. Each zone edge
  * is labelled with its count, so the colour is never the only cue.
  */
+/** Share of the bar two edge labels need between them to sit on one line. */
+const LABEL_GAP = 0.3;
+
 function CommitmentBar({ q }: { q: QualifyingView }) {
   const max = Math.max(q.committed, q.likelyItems, q.confidentItems, 1);
   const at = (n: number) => `${(Math.min(n, max) / max) * 100}%`;
   const safe = Math.min(q.confidentItems, q.committed);
   const likely = Math.min(Math.max(q.likelyItems, safe), q.committed);
   const label = `Committed ${q.committed}. Safe ${q.confidentItems}, likely ${q.likelyItems}.`;
+  // Both labels end at their mark, so close marks would print on top of each other:
+  // then the likely label drops to a second line.
+  const stacked = q.likelyItems !== q.confidentItems
+    && Math.abs(Math.min(q.likelyItems, max) - Math.min(q.confidentItems, max)) / max < LABEL_GAP;
   return (
     <div className="commit" role="img" aria-label={label}>
       <div className="commit-scale mono" aria-hidden="true">
@@ -100,7 +107,7 @@ function CommitmentBar({ q }: { q: QualifyingView }) {
         {q.committed > likely && <span className="commit-zone zone-alert" style={{ left: at(likely), width: `calc(${at(q.committed)} - ${at(likely)})` }} />}
         <span className="commit-end" style={{ left: at(q.committed) }} />
       </div>
-      <div className="commit-labels mono" aria-hidden="true">
+      <div className={`commit-labels mono${stacked ? ' stacked' : ''}`} aria-hidden="true">
         <span className="tone-ok" style={{ left: at(q.confidentItems) }}>Safe {q.confidentItems}</span>
         {q.likelyItems !== q.confidentItems && <span className="tone-warn" style={{ left: at(q.likelyItems) }}>Likely {q.likelyItems}</span>}
       </div>

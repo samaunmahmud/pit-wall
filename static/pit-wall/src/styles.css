@@ -524,6 +524,8 @@ b, strong { font-weight: 700; }
 .commit-end { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--text); }
 .commit-labels { position: relative; height: 16px; margin-top: 6px; font-size: var(--fs-xs); }
 .commit-labels span { position: absolute; top: 0; transform: translateX(-100%); white-space: nowrap; padding-right: 2px; }
+.commit-labels.stacked { height: 34px; }
+.commit-labels.stacked .tone-warn { top: 18px; }
 .qualifying-stats { margin: 0 0 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .qualifying-stats div { border-left: 2px solid var(--edge-strong); padding-left: 8px; }
 .qualifying-stats dt { font: 650 var(--fs-xs) var(--sans); color: var(--text-3); }
