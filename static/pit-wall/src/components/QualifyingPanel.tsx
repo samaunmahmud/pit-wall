@@ -1,6 +1,7 @@
 import type { QualifyingVerdict, QualifyingView } from '@domain/qualifying';
 import { shortDate } from '@domain/raceStatus';
 import { Term } from './Term';
+import { plural } from '@domain/format';
 
 const VERDICT: Record<QualifyingVerdict, { label: string; tone: string }> = {
   safe: { label: 'Qualified', tone: 'ok' },
@@ -55,7 +56,7 @@ export function QualifyingPanel({ qualifying, onOpenSetup }: {
         )}
         <span className="qualifying-verdict">
           <span className={`tag tag-${v.tone}`}>{v.label}</span>
-          {showOdds && <span className="qualifying-odds-label">chance to finish {q.committed} {q.committed === 1 ? 'item' : 'items'} {q.source === 'sprint' ? 'this sprint' : `in ${q.days} days`}</span>}
+          {showOdds && <span className="qualifying-odds-label">chance to finish {plural(q.committed, 'item')} {q.source === 'sprint' ? 'this sprint' : `in ${plural(q.days, 'day')}`}</span>}
         </span>
       </div>
 

@@ -7,6 +7,7 @@ import { TickNumber } from '../motion';
 import { BackdropCar } from './RaceCar';
 import { useSize } from '../useSize';
 import { Term } from './Term';
+import { plural } from '@domain/format';
 
 const STATUS: Record<DeliveryStatus, { word: string; tone: string }> = {
   on_track: { word: 'On track', tone: 'ok' },
@@ -138,7 +139,7 @@ function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecas
     `Finish forecast from ${forecast.trials.toLocaleString('en-GB')} simulated races:`,
     `P50 ${finishDateWords(forecast.p50Date, forecast)}, P85 ${finishDateWords(forecast.p85Date, forecast)}, P95 ${finishDateWords(forecast.p95Date, forecast)}.`,
     forecast.targetDate ? `Target ${forecast.targetDate}.` : '',
-    slipDays !== null ? (late ? `P85 is ${slipDays} days after target.` : `P85 is ${-slipDays} days before target.`) : '',
+    slipDays !== null ? (late ? `P85 is ${plural(slipDays, 'day')} after target.` : `P85 is ${plural(-slipDays, 'day')} before target.`) : '',
   ].join(' ');
 
   const weekAt = (e: PointerEvent<HTMLDivElement>) => {
@@ -186,7 +187,7 @@ function FinishWindowChart({ forecast, now, slipDays }: { forecast: DatedForecas
           {!odds && late && targetX !== null && p85X > targetX && (
             <g className="fw-slip">
               <rect x={targetX} y={14} width={p85X - targetX} height={BAR_AREA - 14} rx={2} />
-              <text x={(targetX + p85X) / 2} y={9} textAnchor="middle">+{slipDays} days</text>
+              <text x={(targetX + p85X) / 2} y={9} textAnchor="middle">+{plural(slipDays, 'day')}</text>
             </g>
           )}
           {win.bars.map((b) =>

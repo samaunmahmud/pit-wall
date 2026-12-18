@@ -1,5 +1,6 @@
 import { FORECAST_SEED, monteCarloForecast, toDatedForecast } from './forecast';
 import type { CutGain, StrategyResult, StrategyScenario, WorkItem } from './types';
+import { plural } from './format';
 
 const DAY_MS = 86_400_000;
 
@@ -45,7 +46,7 @@ export function simulateStrategy(ctx: StrategyContext, scenario: StrategyScenari
       : null;
 
   const bits: string[] = [];
-  if (cut.size) bits.push(`cut ${[...cut].join(', ')} (${remainingBaseline - remainingScenario} items)`);
+  if (cut.size) bits.push(`cut ${[...cut].join(', ')} (${plural(remainingBaseline - remainingScenario, 'item')})`);
   if (scenario.capacityChangePct) bits.push(`${scenario.capacityChangePct > 0 ? '+' : ''}${scenario.capacityChangePct}% capacity`);
 
   return {

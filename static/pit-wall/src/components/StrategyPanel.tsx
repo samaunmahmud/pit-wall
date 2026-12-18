@@ -6,6 +6,7 @@ import { asPitWallError, fetchBestStrategy, fetchStrategy } from '../api';
 import { describeStrategy, type OptimiserResult } from '@domain/optimiser';
 import { TickNumber } from '../motion';
 import { Term } from './Term';
+import { plural } from '@domain/format';
 
 const CAPACITY_STEPS = [-20, -10, 0, 10, 20] as const;
 const STATE_TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
@@ -141,7 +142,7 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request, findReq
           {best ? (
             <p className={`find-way-text tone-${best.result.verdict === 'found' || best.result.verdict === 'on_course' ? 'ok' : 'warn'}`} aria-live="polite">
               {best.text}
-              {best.result.tried > 1 && <span className="find-way-meta"> {best.result.tried} strategies simulated.</span>}
+              {best.result.tried > 1 && <span className="find-way-meta"> {plural(best.result.tried, 'strategy', 'strategies')} simulated.</span>}
             </p>
           ) : (
             <p className="form-hint">Searches boxing epics and adding capacity for the cheapest call that makes the date likely (85%).</p>
@@ -171,10 +172,10 @@ export function StrategyPanel({ cars, gains, forecast, enabled, request, findReq
                     {g.restoresFinish
                       ? 'brings a finish into sight'
                       : g.daysGainedP85 > 0
-                        ? `+${g.daysGainedP85} days earlier`
+                        ? `+${plural(g.daysGainedP85, 'day')} earlier`
                         : before.p85Date === null ? 'no finish in sight yet' : 'no change to P85'}
                   </span>
-                  <span className="sr-only">, {g.openItems} open items</span>
+                  <span className="sr-only">, {plural(g.openItems, 'open item')}</span>
                 </label>
               );
             })}
@@ -271,5 +272,5 @@ const tone = (better: number) => (better > 0 ? 'ok' : better < 0 ? 'alert' : und
 function gap(f: DatedForecast): string {
   if (f.p85Date === null) return 'no finish';
   const d = daysBetween(f.targetDate!, f.p85Date);
-  return d > 0 ? `+${d}d` : d < 0 ? `${d}d` : 'on target';
+  return d > 0 ? `+${plural(d, 'day')}` : d < 0 ? `−${plural(-d, 'day')}` : 'on target';
 }

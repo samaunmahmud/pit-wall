@@ -21,6 +21,7 @@ import { StrategyPanel, type CutRequest } from './components/StrategyPanel';
 import { TelemetryTrace, TimingTower } from './components/TimingTower';
 import { TopBar } from './components/TopBar';
 import { Track } from './components/Track';
+import { plural } from '@domain/format';
 
 // Dialogs load after the wall has painted (and are prefetched once it has), so the
 // first paint inside Jira only waits for what is on screen.
@@ -91,14 +92,14 @@ export default function App() {
 
   /** After a confirmed box: say what happened, offer undo, and reload so the wall shows the new sprint. */
   const onBoxed = useCallback((o: BoxOutcome) => {
-    if (o.status === 'demo') return say(`Demo mode: nothing was changed in Jira. In a live race, ${o.items ?? 'the'} items would now be in ${o.sprint ?? 'the next sprint'}.`, 'accent');
+    if (o.status === 'demo') return say(`Demo mode: nothing was changed in Jira. In a live race, ${o.items !== undefined ? plural(o.items, 'item') : 'its open items'} would now be in ${o.sprint ?? 'the next sprint'}.`, 'accent');
     if (o.status !== 'done') return;
     const moves = o.undo ?? [];
-    say(`Boxed ${o.issueKey}: ${o.items ?? moves.length} items moved to ${o.sprint ?? 'the next sprint'}.`, 'ok', moves.length ? {
+    say(`Boxed ${o.issueKey}: ${plural(o.items ?? moves.length, 'item')} moved to ${o.sprint ?? 'the next sprint'}.`, 'ok', moves.length ? {
       label: 'Undo',
       run: () => {
         undoBox(moves)
-          .then((u) => say(`Undone: ${u.items} items back in the current sprint.`, 'accent'))
+          .then((u) => say(`Undone: ${plural(u.items, 'item')} back in the current sprint.`, 'accent'))
           .then(load)
           .catch((e) => say(`Undo failed: ${FAILURE_COPY[asPitWallError(e).code].hint}`, 'warn'));
       },

@@ -1,5 +1,5 @@
 import { NO_FINISH_VERDICT, finishDateWords, noFinishReason } from './forecast';
-import { longDate } from './format';
+import { longDate, plural } from './format';
 import { hasReliableForecast } from './readiness';
 import { riskScore } from './telemetry';
 import type { CarTelemetry, RaceState } from './types';
@@ -46,13 +46,12 @@ export function deliveryStatus(onTime: number | undefined, reliable: boolean): D
   return pct >= 80 ? 'on_track' : pct >= 50 ? 'at_risk' : 'off_track';
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Pace is left out without a reliable forecast: "0% of the rate needed" would mean nothing. */
 export function concernsFor(car: CarTelemetry, reliable = true): string[] {
   const out: string[] = [];
   if (car.blockers > 0) {
-    out.push(`${plural(car.blockers, 'blocked item')} (oldest ${Math.round(car.oldestBlockerDays)} days)`);
+    out.push(`${plural(car.blockers, 'blocked item')} (oldest ${plural(Math.round(car.oldestBlockerDays), 'day')})`);
   }
   if (car.addedSinceStart > 0) out.push(`${plural(car.addedSinceStart, 'item')} added since the start`);
   if (reliable && car.pace < 0.85) out.push(`finishing work at ${Math.round(car.pace * 100)}% of the rate needed`);
@@ -147,7 +146,7 @@ export function renderStakeholderUpdate(u: StakeholderUpdate): string {
   lines.push(
     '',
     'Progress',
-    `- ${u.progress.done} of ${u.progress.total} items done (${u.progress.total ? Math.round((u.progress.done / u.progress.total) * 100) : 0}%)`,
+    `- ${u.progress.done} of ${plural(u.progress.total, 'item')} done (${u.progress.total ? Math.round((u.progress.done / u.progress.total) * 100) : 0}%)`,
     `- ${u.progress.epicsFinished} of ${plural(u.progress.epics, 'epic')} finished`,
   );
   lines.push('', 'Risks');

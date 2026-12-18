@@ -1,4 +1,5 @@
 import { createRng, percentile, stochasticRound } from './forecast';
+import { plural } from './format';
 
 /**
  * Qualifying: is a short-term commitment (a sprint, or the next two weeks)
@@ -87,19 +88,19 @@ export function describeQualifying(r: QualifyingResult): string {
   const pct = Math.round(r.probability * 100);
   switch (r.verdict) {
     case 'no_history':
-      return `No completed work yet, so ${r.committed} items in ${window} can't be checked.`;
+      return `No completed work yet, so ${plural(r.committed, 'item')} in ${window} can't be checked.`;
     case 'safe':
-      return `Qualifying safe. ${pct}% chance of finishing ${r.committed} items in ${window}.`;
+      return `Qualifying safe. ${pct}% chance of finishing ${plural(r.committed, 'item')} in ${window}.`;
     // A safe number of 0 means throughput has too many empty weeks to promise
     // anything at 85%; "commit to 0" would read as a joke, so say that instead.
     case 'tight':
       return r.confidentItems > 0
-        ? `Qualifying tight. ${pct}% chance on ${r.committed} items in ${window}; ${r.confidentItems} is the safe number.`
-        : `Qualifying tight. ${pct}% chance on ${r.committed} items in ${window}; throughput is too uneven to name a safe number.`;
+        ? `Qualifying tight. ${pct}% chance on ${plural(r.committed, 'item')} in ${window}; ${r.confidentItems} is the safe number.`
+        : `Qualifying tight. ${pct}% chance on ${plural(r.committed, 'item')} in ${window}; throughput is too uneven to name a safe number.`;
     case 'overcommitted':
       return r.confidentItems > 0
-        ? `Over-committed by ${r.overBy}. Only ${pct}% chance of ${r.committed} items in ${window}; commit to ${r.confidentItems}.`
-        : `Over-committed. Only ${pct}% chance of ${r.committed} items in ${window}; throughput is too uneven to name a safe number.`;
+        ? `Over-committed by ${r.overBy}. Only ${pct}% chance of ${plural(r.committed, 'item')} in ${window}; commit to ${r.confidentItems}.`
+        : `Over-committed. Only ${pct}% chance of ${plural(r.committed, 'item')} in ${window}; throughput is too uneven to name a safe number.`;
   }
 }
 
@@ -166,7 +167,7 @@ export function pickCommitment(sprint: ActiveSprint | null, setup: SetupCommitme
   if (setup.items !== null && setup.items > 0 && setup.days > 0) {
     return {
       source: 'setup',
-      label: `Next ${setup.days} days`,
+      label: `Next ${plural(setup.days, 'day')}`,
       remaining: Math.round(setup.items),
       days: setup.days,
       endDate: isoDay(now.getTime() + setup.days * DAY_MS),

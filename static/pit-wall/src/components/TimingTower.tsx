@@ -6,6 +6,7 @@ import { useTweenList } from '../motion';
 import { CarAvatar } from './RaceCar';
 import { Sparkline } from './Sparkline';
 import { Term } from './Term';
+import { plural } from '@domain/format';
 
 export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
   cars: CarTelemetry[];
@@ -39,7 +40,7 @@ export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
     <section className="panel panel-live tower" aria-labelledby="tower-title">
       <div className="panel-head">
         <h2 id="tower-title" className="panel-title"><Term id="tower" /></h2>
-        <span className="panel-meta">{cars.length} epics by progress</span>
+        <span className="panel-meta">{plural(cars.length, 'epic')} by progress</span>
       </div>
       <div className="tower-head" aria-hidden="true">
         <span className="pos-head">#</span><span>Epic</span><span className="num">Done</span><span className="num"><Term id="pace" inert /></span><span><Term id="tyre" inert>Tyre</Term></span><span><Term id="engineTemp" inert>Temp</Term></span>
@@ -170,7 +171,7 @@ export function TelemetryTrace({ car, trend, onOpenGarage }: { car: CarTelemetry
       <div className="trace-head">
         <span className="trace-title"><span className="trace-key">{car.epicKey}</span> {car.name}</span>
         <span className="trace-meta">
-          {days ? `Last ${days} days` : 'Today'}
+          {days ? `Last ${plural(days, 'day')}` : 'Today'}
           {onOpenGarage && (
             <button type="button" className="ghost-btn small" onClick={() => onOpenGarage(car.epicKey)}>Garage</button>
           )}
@@ -188,7 +189,7 @@ export function TelemetryTrace({ car, trend, onOpenGarage }: { car: CarTelemetry
             min={0}
             max={1}
             value={pct(car.progress)}
-            label={`Progress from ${pct(points[0]!.progress)} to ${pct(car.progress)} over ${days} days`}
+            label={`Progress from ${pct(points[0]!.progress)} to ${pct(car.progress)} over ${plural(days, 'day')}`}
           />
           <TraceRow
             name="Pace"
