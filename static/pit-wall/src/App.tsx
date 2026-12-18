@@ -32,6 +32,17 @@ const SettingsPanel = lazy(() => loadSettings().then((m) => ({ default: m.Settin
 const DebriefPanel = lazy(() => loadDebrief().then((m) => ({ default: m.DebriefPanel })));
 const GarageDrawer = lazy(() => loadGarage().then((m) => ({ default: m.GarageDrawer })));
 
+/** Shown for the moment a dialog's code is still on its way: a calm card, never a blank screen. */
+function DialogLoading({ name }: { name: string }) {
+  return (
+    <div className="modal-backdrop">
+      <div className="modal dialog-loading" role="status">
+        <span className="pulse-dot" aria-hidden="true" /> Opening {name}…
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [race, setRace] = useState<RaceState | null>(null);
   const [error, setError] = useState<PitWallError | null>(null);
@@ -309,14 +320,14 @@ export default function App() {
           </main>
         </>
       )}
-      <Suspense fallback={null}>
-      {setupOpen && <PanelBoundary name="Race setup"><SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} /></PanelBoundary>}
-      {debriefOpen && <PanelBoundary name="Debrief"><DebriefPanel race={race} onClose={closeDebrief} /></PanelBoundary>}
+      {setupOpen && <PanelBoundary name="Race setup"><Suspense fallback={<DialogLoading name="race setup" />}><SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} /></Suspense></PanelBoundary>}
+      {debriefOpen && <PanelBoundary name="Debrief"><Suspense fallback={<DialogLoading name="the debrief" />}><DebriefPanel race={race} onClose={closeDebrief} /></Suspense></PanelBoundary>}
       {keysOpen && <ShortcutsHelp onClose={closeKeys} onTour={tourReady ? startTour : undefined} />}
       {tourOpen && tourReady && !anyModal && <FirstRunTour onClose={closeTour} />}
       <Toast toast={toast} onDone={clearToast} />
       {garageCar && (
         <PanelBoundary name="Garage">
+        <Suspense fallback={<DialogLoading name="the garage" />}>
         <GarageDrawer
           car={garageCar}
           trend={trends?.[garageCar.epicKey]}
@@ -329,9 +340,9 @@ export default function App() {
           demo={demo}
           onBoxed={onBoxed}
         />
+        </Suspense>
         </PanelBoundary>
       )}
-      </Suspense>
     </div>
   );
 }

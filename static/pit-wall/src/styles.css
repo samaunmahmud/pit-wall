@@ -845,3 +845,8 @@ kbd {
   .tour { animation: none; }
   .tour-focus { transition: none; }
 }
+
+/* A dialog whose code is still loading, and a dialog that failed to load its data. */
+.dialog-loading { display: flex; align-items: center; gap: 10px; width: auto; color: var(--text-2); font-size: var(--fs-md); }
+.pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: breathe 1.2s ease-in-out infinite; }
+.dialog-state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
