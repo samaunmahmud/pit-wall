@@ -41,7 +41,9 @@ export function SettingsPanel({ onClose, onSaved }: {
   const dialog = useDialog<HTMLElement>(onClose, busy);
   const loaded = draft !== null;
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setLoadError(null);
     fetchConfig()
       .then((c) => {
         setDraft(c);
@@ -49,7 +51,7 @@ export function SettingsPanel({ onClose, onSaved }: {
         setTerms({ statuses: formatTerms(c.blockedStatuses), labels: formatTerms(c.blockedLabels) });
       })
       .catch((e) => setLoadError(message(e)));
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (loaded) (firstField.current ?? firstButton.current)?.focus();
@@ -86,7 +88,12 @@ export function SettingsPanel({ onClose, onSaved }: {
           </button>
         </div>
 
-        {loadError && <p className="form-error" role="alert">Couldn't load the race setup. {loadError}</p>}
+        {loadError && (
+          <div className="dialog-state">
+            <p className="form-error" role="alert">Couldn't load the race setup. {loadError}</p>
+            <button ref={firstButton} type="button" className="ghost-btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </div>
+        )}
         {!draft && !loadError && <p className="form-hint mono">Loading setup…</p>}
 
         {draft && (
