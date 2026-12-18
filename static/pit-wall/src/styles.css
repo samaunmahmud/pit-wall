@@ -101,7 +101,7 @@ b, strong { font-weight: 700; }
   transition: color 120ms, background 120ms, border-color 120ms;
 }
 .ghost-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.22); }
-.ghost-btn.small { padding: 3px 8px; font-size: 11px; }
+.ghost-btn.small { padding: 3px 8px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
 .primary-btn {
   background: linear-gradient(180deg, #5fe0ff, var(--accent)); color: #04121a; border: 0; border-radius: 6px;
   font: 700 var(--fs-sm) var(--sans); padding: 8px 14px; cursor: pointer;
@@ -369,7 +369,9 @@ b, strong { font-weight: 700; }
 
 /* ---------- Circuit ---------- */
 .track { display: flex; flex-direction: column; }
-.track-summary { display: inline-flex; gap: 10px; }
+.track-summary { display: inline-flex; gap: 10px; flex: 0 0 auto; }
+/* Narrow circuit panels: the legend keeps every word and the replay button drops to its own line. */
+.track .panel-head { flex-wrap: wrap; row-gap: 6px; }
 .sum { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-weight: 600; }
 .sum i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .sum-red i { background: var(--alert); box-shadow: 0 0 6px var(--alert); }
@@ -522,7 +524,7 @@ b, strong { font-weight: 700; }
 .qualifying-stats div { border-left: 2px solid var(--edge-strong); padding-left: 8px; }
 .qualifying-stats dt { font: 650 var(--fs-xs) var(--sans); color: var(--text-3); }
 .qualifying-stats dd { margin: 0; font: 700 16px var(--mono); }
-.qualifying-note { margin-top: auto; padding: 12px 14px; border-radius: 6px; background: var(--bg-3); }
+.qualifying-note { margin-top: 4px; padding: 12px 14px; border-radius: 6px; background: var(--bg-3); }
 .qualifying-summary { margin: 0; color: var(--text); font-size: var(--fs-md); line-height: 1.45; }
 .qualifying-meta { margin: 6px 0 0; font-size: 11px; color: var(--text-3); }
 .forecast-empty-title { font: 700 14px var(--sans); color: var(--warn); }
