@@ -113,14 +113,14 @@ export function buildGarage(car: CarTelemetry, gain?: CutGain, elapsed?: number)
       level: churnShare >= 0.3 ? 'red' : churnShare >= 0.15 ? 'amber' : 'green',
       title: 'Added scope',
       value: `+${car.addedSinceStart}`,
-      detail: car.addedSinceStart === 0 ? 'No items added since lights out.' : `${pct(churnShare)} of the epic was added after the start.`,
+      detail: car.addedSinceStart === 0 ? 'No items added since the start.' : `${pct(churnShare)} of the epic was added after the start.`,
     },
     {
       key: 'reopens',
       level: reopens >= 3 ? 'red' : reopens >= 1 ? 'amber' : 'green',
       title: 'Reopened',
       value: String(reopens),
-      detail: reopens === 0 ? 'Nothing came back for a second lap.' : `${items(reopens)} came back for a second lap.`,
+      detail: reopens === 0 ? 'Nothing was reopened after being done.' : `${items(reopens)} reopened after being done.`,
     },
     {
       key: 'load',

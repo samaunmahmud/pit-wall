@@ -66,8 +66,8 @@ export function assessRace({ epics, items, throughput, truncated = false }: Read
       title: 'Low-confidence forecast',
       detail:
         activeWeeks === weeks
-          ? `This project only has ${plural(weeks, 'week')} of history so far. Treat the dates as rough until more laps are in.`
-          : `Only ${activeWeeks} of the last ${plural(weeks, 'week')} had completed work. Treat the dates as rough until more laps are in.`,
+          ? `This project only has ${plural(weeks, 'week')} of history so far. Treat the dates as rough until more work is finished.`
+          : `Only ${activeWeeks} of the last ${plural(weeks, 'week')} had completed work. Treat the dates as rough until more work is finished.`,
     });
   }
 

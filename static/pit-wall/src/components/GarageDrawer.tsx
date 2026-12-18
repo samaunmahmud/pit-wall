@@ -7,6 +7,7 @@ import { FAILURE_COPY } from '@domain/failure';
 import { CarAvatar } from './RaceCar';
 import { TelemetryTrace } from './TimingTower';
 import { useDialog } from './useDialog';
+import { Term } from './Term';
 
 const TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
 const STATE_WORD = { green: 'On track', amber: 'Watch', red: 'Box' } as const;
@@ -48,7 +49,7 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
     <div className="drawer-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <section ref={dialog} className={`panel drawer state-${car.state}`} role="dialog" aria-modal="true" aria-labelledby="garage-title">
         <div className="panel-title-row">
-          <span className="micro">Garage</span>
+          <span className="micro"><Term id="garage" /></span>
           <button type="button" className="ghost-btn small" onClick={onClose} aria-label="Close garage">ESC</button>
         </div>
         <div className="garage-head">

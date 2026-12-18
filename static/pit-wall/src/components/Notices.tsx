@@ -1,4 +1,5 @@
 import type { RaceNotice } from '@domain/types';
+import { Term } from './Term';
 
 const LABEL: Record<RaceNotice['severity'], string> = { blocking: 'Red flag', warning: 'Yellow flag', info: 'Note' };
 
@@ -9,7 +10,7 @@ export function NoticeStrip({ notices }: { notices: RaceNotice[] }) {
     <ul className="notice-strip" aria-label="Race notices">
       {notices.map((n) => (
         <li key={n.code} className={`notice notice-${n.severity}`}>
-          <span className="notice-flag">{LABEL[n.severity]}</span>
+          <span className="notice-flag">{n.severity === 'info' ? LABEL.info : <Term id="flags">{LABEL[n.severity]}</Term>}</span>
           <strong className="notice-title">{n.title}</strong>
           <span className="notice-detail">{n.detail}</span>
         </li>

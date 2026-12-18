@@ -47,7 +47,7 @@ export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, 
         <span className={`hero-pct tone-${s.tone}`}>
           {head.pct === null ? '—' : <><TickNumber value={head.pct} duration={900} /><span className="hero-pct-unit">%</span></>}
         </span>
-        <span className={`tag tag-${s.tone}`}>{s.word}</span>
+        <span className={`tag tag-${s.tone}`}>{head.status === 'off_track' ? <Term id="box">{s.word}</Term> : s.word}</span>
       </div>
 
       <div className="hero-main">

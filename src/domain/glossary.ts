@@ -17,7 +17,9 @@ export type GlossaryTerm =
   | 'engineTemp'
   | 'box'
   | 'finishWindow'
-  | 'engineerCall';
+  | 'engineerCall'
+  | 'garage'
+  | 'flags';
 
 export interface GlossaryEntry {
   /** The word as the wall shows it. */
@@ -69,6 +71,14 @@ export const GLOSSARY: Record<GlossaryTerm, GlossaryEntry> = {
   finishWindow: {
     term: 'Finish window',
     meaning: 'When the release is likely to finish, from 10,000 simulated races. P50: half finish by then. P85: 85 in 100 do, the date to commit to. P95: almost all.',
+  },
+  garage: {
+    term: 'Garage',
+    meaning: 'One epic opened up: what is slowing it, where the friction comes from and what to do next. You can box the epic from here.',
+  },
+  flags: {
+    term: 'Flags',
+    meaning: "How serious a notice is. A red flag means there is no forecast until it is fixed; a yellow flag means the numbers are shown but need care.",
   },
   engineerCall: {
     term: "Engineer's call",

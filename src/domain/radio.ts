@@ -66,7 +66,7 @@ export function generateRadioCalls(
     if (car.state === 'green') continue;
     const parts: string[] = [];
     if (car.blockers > 0) parts.push(`${count(car.blockers, 'blocker')}, oldest ${count(car.oldestBlockerDays, 'day')}`);
-    if (car.addedSinceStart > 0) parts.push(`${count(car.addedSinceStart, 'item')} added since lights out`);
+    if (car.addedSinceStart > 0) parts.push(`${count(car.addedSinceStart, 'item')} added since the start`);
     if (car.pace < 0.85) parts.push(`pace ${Math.round(car.pace * 100)}% of required`);
     if (car.engineTemp >= 55) parts.push(`engine running hot, WIP is stacking up`);
     calls.push({

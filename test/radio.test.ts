@@ -117,7 +117,7 @@ describe('radio wording', () => {
     const calls = generateRadioCalls([car], null as never, new Date('2026-12-17T12:00:00Z'), { forecastReliable: false });
     const msg = calls.find((c) => c.epicKey === 'PIT-9')!.message;
     expect(msg).toContain('1 blocker, oldest 1 day;');
-    expect(msg).toContain('1 item added since lights out');
+    expect(msg).toContain('1 item added since the start');
     expect(msg).not.toMatch(/\b1 (items|blockers|days)\b/);
   });
 });
