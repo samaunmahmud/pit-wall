@@ -38,7 +38,7 @@ export const GLOSSARY: Record<GlossaryTerm, GlossaryEntry> = {
   },
   circuit: {
     term: 'Circuit',
-    meaning: 'Each epic is a car; one lap is all of its work. The ghost car is the plan: where an epic on schedule would be today.',
+    meaning: 'Each epic is a car; one lap is all of its work. The ghost car is the plan: where an epic on schedule would be today. Plates show the selected car and cars to box; point at any car for its name.',
   },
   radio: {
     term: 'Team radio',

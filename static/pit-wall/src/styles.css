@@ -404,6 +404,9 @@ b, strong { font-weight: 700; }
 .car:hover .chip-plate { fill: #232d39; }
 .car.is-selected .chip-plate { fill: #0f3343; stroke: var(--accent); }
 .car:focus-visible .chip-plate { stroke: var(--accent); stroke-width: 2; }
+.car:not(.has-plate) :is(.chip-plate, .chip-edge, .chip-text, .car-leader) { opacity: 0; transition: opacity 120ms; }
+.car:not(.has-plate):is(:hover, :focus-visible) :is(.chip-plate, .chip-edge, .chip-text) { opacity: 1; }
+.car:not(.has-plate):is(:hover, :focus-visible) .car-leader { opacity: 0.45; }
 .tag-sm.tag-faint { color: var(--text-3); }
 .car:focus-visible .topcar-body { stroke: var(--accent); stroke-width: 1.2; }
 

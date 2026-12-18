@@ -17,7 +17,7 @@ const TRAIL_STEPS = 6;
 const fmt = (v: number) => v.toFixed(1);
 
 /** Smallest on-screen chip text, in CSS pixels. */
-const MIN_CHIP_PX = 10.5;
+const MIN_CHIP_PX = 12;
 const BASE_CHIP_FONT = 13;
 
 /**
@@ -212,7 +212,9 @@ function Car({ slot, car: c, selected, onSelect, k }: {
   const y0 = slot.labelY - slot.labelH / 2;
   return (
     <g
-      className={`car car-${c.state}${selected ? ' is-selected' : ''}`}
+      // Only the selected car and box cars carry a plate; the rest show theirs on hover or
+      // focus, so the circuit reads cleanly in a screenshot. The tower names every car.
+      className={`car car-${c.state}${selected ? ' is-selected' : ''}${selected || c.state === 'red' ? ' has-plate' : ''}`}
       onClick={() => onSelect(c.epicKey)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
