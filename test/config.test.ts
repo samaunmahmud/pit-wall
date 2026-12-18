@@ -237,9 +237,10 @@ describe('the default target never rolls', () => {
     expect(a.targetDate).not.toBe(b.targetDate);
   });
 
-  it('stays automatic when race setup is saved with the same date, and becomes yours when you pick another', () => {
+  it('becomes chosen once race setup is saved, even with the same date; other patches leave it automatic', () => {
     const base = ensureRaceConfig(undefined, 'PIT', created, new Date('2026-12-17T09:00:00Z')).config;
-    expect(mergeRaceConfig(base, { targetDate: base.targetDate, throughputWeeks: 10 }).targetAuto).toBe(true);
+    expect(mergeRaceConfig(base, { targetDate: base.targetDate }).targetAuto).toBe(false);
+    expect(mergeRaceConfig(base, { throughputWeeks: 10 }).targetAuto).toBe(true);
     expect(mergeRaceConfig(base, { targetDate: '2027-01-29' })).toMatchObject({ targetDate: '2027-01-29', targetAuto: false });
   });
 

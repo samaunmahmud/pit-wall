@@ -170,8 +170,8 @@ export function mergeRaceConfig(base: RaceConfig, patch: unknown): RaceConfig {
     raceStart: typeof p.raceStart === 'string' ? p.raceStart : base.raceStart,
     raceStartAuto: typeof p.raceStartAuto === 'boolean' ? p.raceStartAuto : base.raceStartAuto,
     targetDate: typeof p.targetDate === 'string' ? p.targetDate : base.targetDate,
-    // Picking a different date makes the target yours; saving the default untouched keeps it automatic.
-    targetAuto: typeof p.targetDate === 'string' && p.targetDate !== base.targetDate ? false : base.targetAuto,
+    // Saving race setup with a target makes it yours, even the same date: you have now chosen it.
+    targetAuto: typeof p.targetDate === 'string' ? false : base.targetAuto,
     throughputWeeks: p.throughputWeeks === undefined ? base.throughputWeeks : Number(p.throughputWeeks),
     blockedStatuses: Array.isArray(p.blockedStatuses) ? cleanTerms(p.blockedStatuses) : base.blockedStatuses,
     blockedLabels: Array.isArray(p.blockedLabels) ? cleanTerms(p.blockedLabels) : base.blockedLabels,
