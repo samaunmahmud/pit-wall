@@ -3,6 +3,15 @@
 Recorded at 1440×900 (or 1920×1080), Jira in a clean browser profile, notifications off, cursor highlight on.
 Numbers in [brackets] drift with the daily seed tick: read them off the screen on recording day and say what you see.
 
+## Recorded: 18 Dec 2026
+
+Final cut: 2:45, live screen recording with voice-over, public at https://youtu.be/GrZcSh-ZFcM. The shot list below is the plan; these are the live numbers on screen in the recording:
+
+- **Hero (PIT, target 29 Jan 2027):** 80% on time, likely finish 31 Jan (P85 31 Jan, +2 days).
+- **Find a way to make the date:** box Fraud signals (PIT-78) → 100% on time, P85 20 Jan.
+- **Rovo (Forge demo site, demo race):** 48% on time, P85 5 Feb; box DEMO-1 → 100%.
+- **Box:** shown as the preview and then Cancel. Nothing was moved in Jira on camera.
+
 ## Before recording: checklist
 
 - [ ] Production build installed on PIT (the page title has no "(DEVELOPMENT)")

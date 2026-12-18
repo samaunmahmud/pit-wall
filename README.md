@@ -1,5 +1,9 @@
 # Pit Wall
 
+**[▶ Watch the 2:45 demo](https://youtu.be/GrZcSh-ZFcM)**
+
+[![Pit Wall demo video](https://img.youtube.com/vi/GrZcSh-ZFcM/maxresdefault.jpg)](https://youtu.be/GrZcSh-ZFcM)
+
 **Race strategy for software delivery.** Pit Wall turns a Jira project into a live race: every epic is a car on track, a Monte Carlo engine forecasts when you'll cross the finish line, and a Rovo Race Engineer tells you when to box.
 
 Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).

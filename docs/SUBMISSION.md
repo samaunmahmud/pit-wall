@@ -2,6 +2,10 @@
 
 Category: **Apps for Software Teams**. Bonus entries: **Best Agents** (Rovo agent with reusable actions) and **Best Teamwork Graph integration** (epic dependencies on other teams' work, read from Teamwork Graph).
 
+## Video demo link
+
+https://youtu.be/GrZcSh-ZFcM (2:45, public on YouTube)
+
 ## For judges: install and try it in 3 minutes
 
 1. Open the installation link and install Pit Wall on a Jira site where you're an admin:
