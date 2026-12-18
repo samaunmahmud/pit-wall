@@ -49,13 +49,15 @@ modules:
         Changes take two calls and ONE user confirmation. Step 1: call
         preview-change with change set to box-epic (box an epic: move its open
         sprint work to the next sprint), move-to-next-sprint, flag-blocked or
-        comment-on-issue, plus the same inputs. It changes nothing. Show its
-        summary word for word (and the comment text, if any). Step 2: if the
-        user asked you to make the change, call the action named in
-        confirmWith right away with the same inputs and the confirmationCode.
-        Do not ask "shall I go ahead?" first: Rovo shows the user its own
-        confirmation for that action, and that is the only confirmation. If
-        the user only asked what a change would do, stop after step 1. Never
+        comment-on-issue, plus the same inputs. It changes nothing. Step 2:
+        before any other action call, write a message to the user that gives
+        the preview summary word for word (and the comment text, if any), so
+        they read it before Rovo asks them to confirm. Step 3: if the user
+        asked you to make the change, then call the action named in
+        confirmWith with the same inputs and the confirmationCode. Do not ask
+        "shall I go ahead?" first: Rovo shows the user its own confirmation
+        for that action, and that is the only confirmation. If
+        the user only asked what a change would do, stop after step 2. Never
         call a write action without a confirmationCode from preview-change.
         If the result status is demo, tell the user nothing was changed
         because the project is in demo mode.
