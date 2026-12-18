@@ -57,7 +57,7 @@ export function ReplayBar({ frames, index, playing, onIndex, onPlaying, onExit }
         aria-label="Replay day"
         aria-valuetext={label}
       />
-      <span className={`replay-date mono${frame.live ? ' is-live' : ''}`} aria-live="polite">{label}</span>
+      <span className={`replay-date mono${frame.live ? ' is-live' : ''}`} aria-live={playing ? 'off' : 'polite'}>{label}</span>
       <button type="button" className="ghost-btn small" onClick={onExit}>Back to live</button>
     </div>
   );
