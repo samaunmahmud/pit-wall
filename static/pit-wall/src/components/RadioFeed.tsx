@@ -46,9 +46,10 @@ export function RadioFeed({ calls, replayDate }: { calls: RadioCall[]; replayDat
             <p className="radio-msg">{c.message}</p>
           </li>
         ))}
-        {calls.length === 0 && <li className="radio-empty">Nothing else on the radio. The engineer's call is up top.</li>}
+        {calls.length === 0 && (
+          <li className="radio-empty">{replayDate ? 'Quiet on the radio so far.' : "Nothing else on the radio. The engineer's call is up top."}</li>
+        )}
       </ul>
-      {calls.length === 0 && <p className="form-hint">{replayDate ? 'Quiet on the radio so far.' : 'All quiet: nothing needs a call.'}</p>}
     </section>
   );
 }
