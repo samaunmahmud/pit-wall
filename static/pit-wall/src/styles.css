@@ -851,3 +851,8 @@ kbd {
 .dialog-loading { display: flex; align-items: center; gap: 10px; width: auto; color: var(--text-2); font-size: var(--fs-md); }
 .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: breathe 1.2s ease-in-out infinite; }
 .dialog-state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+
+/* Where an automatic target came from, under the hero's odds. */
+.hero-target-source { margin: 8px 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11px; line-height: 1.4; color: var(--text-3); }
+.hero-target-source b { color: var(--text-2); font-weight: 600; }
+.hero-target-source .link-btn { font-size: inherit; }

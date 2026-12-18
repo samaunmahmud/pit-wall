@@ -7,7 +7,7 @@ import { TickNumber } from '../motion';
 import { BackdropCar } from './RaceCar';
 import { useSize } from '../useSize';
 import { Term } from './Term';
-import { plural } from '@domain/format';
+import { longDate, plural } from '@domain/format';
 
 const STATUS: Record<DeliveryStatus, { word: string; tone: string }> = {
   on_track: { word: 'On track', tone: 'ok' },
@@ -22,12 +22,15 @@ const CALL_TAG = { box: 'Box', warning: 'Watch', info: 'Radio' } as const;
  * The three-second answer: will we make it (the odds), when will we finish (the
  * finish window), and what should we do about it (the engineer's call).
  */
-export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, onSimulateCut }: {
+export function HeroStrip({ forecast, reliable, radio, cars, now, targetAuto = false, onOpenSetup, onSelectEpic, onSimulateCut }: {
   forecast: DatedForecast;
   reliable: boolean;
   radio: RadioCall[];
   cars: CarTelemetry[];
   now: string;
+  /** The target is Pit Wall's default, so say where it came from and where to change it. */
+  targetAuto?: boolean;
+  onOpenSetup?: () => void;
   /** Opens the epic's garage. */
   onSelectEpic: (key: string) => void;
   /** Runs the strategy call with this epic boxed. */
@@ -48,6 +51,12 @@ export function HeroStrip({ forecast, reliable, radio, cars, now, onSelectEpic, 
           {head.pct === null ? '—' : <><TickNumber value={head.pct} duration={900} /><span className="hero-pct-unit">%</span></>}
         </span>
         <span className={`tag tag-${s.tone}`}>{head.status === 'off_track' ? <Term id="box">{s.word}</Term> : s.word}</span>
+        {target && targetAuto && (
+          <p className="hero-target-source">
+            <span>Target: <b>{longDate(target)}</b> · auto</span>
+            {onOpenSetup && <button type="button" className="link-btn" onClick={onOpenSetup} aria-haspopup="dialog">Change in Race setup</button>}
+          </p>
+        )}
       </div>
 
       <div className="hero-main">

@@ -260,6 +260,8 @@ export default function App() {
             radio={radio}
             cars={race.cars}
             now={race.generatedAt}
+            targetAuto={race.plan?.targetAuto}
+            onOpenSetup={demo ? undefined : () => setSetupOpen(true)}
             onSelectEpic={openGarage}
             onSimulateCut={simulateCut}
           />
