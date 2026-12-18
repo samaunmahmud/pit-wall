@@ -1,5 +1,6 @@
 import { gaugeLevel, TELEMETRY_LIMITS, tyreWearParts } from './telemetry';
 import type { CarTelemetry, CutGain } from './types';
+import { plural } from './format';
 
 /**
  * The garage: one epic opened up. Explains which signals put the car on its
@@ -68,7 +69,16 @@ export function itemsVsPlan(car: CarTelemetry, elapsed: number | undefined): num
 const vsPlanWords = (n: number) =>
   n === 0 ? 'Level with the plan line.' : `${items(Math.abs(n))} ${n > 0 ? 'ahead of' : 'behind'} the plan line.`;
 
-export function buildGarage(car: CarTelemetry, gain?: CutGain, elapsed?: number): Garage {
+/** "1 blocker from another team (OPS-1)": open work outside the project that holds the epic up. */
+const externalWords = (keys: string[]) =>
+  `${plural(keys.length, 'blocker')} from another team (${keys.slice(0, 3).join(', ')}${keys.length > 3 ? ', …' : ''})`;
+
+/**
+ * `externalBlockers` are keys of open work in other projects that the epic is
+ * blocked by (Teamwork Graph and issue links). They show in the Blocked signal so
+ * it agrees with the context line; the forecast and tyre wear are unchanged.
+ */
+export function buildGarage(car: CarTelemetry, gain?: CutGain, elapsed?: number, externalBlockers: string[] = []): Garage {
   const vsPlan = itemsVsPlan(car, elapsed);
   const reopens = car.reopens ?? 0;
   const churnShare = car.total === 0 ? 0 : car.addedSinceStart / car.total;
@@ -103,10 +113,15 @@ export function buildGarage(car: CarTelemetry, gain?: CutGain, elapsed?: number)
     },
     {
       key: 'blockers',
-      level: car.blockers === 0 ? 'green' : car.blockers >= 3 || car.oldestBlockerDays >= 5 ? 'red' : 'amber',
+      level: car.blockers >= 3 || car.oldestBlockerDays >= 5 ? 'red' : car.blockers > 0 || externalBlockers.length > 0 ? 'amber' : 'green',
       title: 'Blocked',
-      value: String(car.blockers),
-      detail: car.blockers === 0 ? 'Nothing blocked.' : `Oldest has waited ${days(car.oldestBlockerDays)}.`,
+      value: String(car.blockers + externalBlockers.length),
+      detail:
+        car.blockers === 0
+          ? externalBlockers.length === 0
+            ? 'Nothing blocked.'
+            : `No blocked items inside this epic; ${externalWords(externalBlockers)}.`
+          : `Oldest has waited ${days(car.oldestBlockerDays)}.${externalBlockers.length ? ` Plus ${externalWords(externalBlockers)}.` : ''}`,
     },
     {
       key: 'scope',

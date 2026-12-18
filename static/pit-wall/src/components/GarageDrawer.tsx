@@ -39,7 +39,8 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
   context?: EpicContext;
 }) {
   const dialog = useDialog<HTMLElement>(onClose);
-  const g = useMemo(() => buildGarage(car, gain, elapsed), [car, gain, elapsed]);
+  const external = useMemo(() => context?.openBlockers.map((w) => w.key) ?? [], [context]);
+  const g = useMemo(() => buildGarage(car, gain, elapsed, external), [car, gain, elapsed, external]);
   const [linkError, setLinkError] = useState(false);
   const tyreMax = Math.max(car.tyreWear, ...g.tyre.map((p) => p.points), 1);
   const todo = Math.max(0, car.total - car.done - car.inProgress);

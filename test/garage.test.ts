@@ -29,6 +29,15 @@ describe('buildGarage', () => {
     expect(g.summary).toBe('Box, driven by tyre wear and blocked.');
   });
 
+  it('counts open blockers from other teams so the Blocked signal agrees with the context line', () => {
+    const clear = buildGarage(car({ blockers: 0, oldestBlockerDays: 0 }), undefined, undefined, ['OPS-1']);
+    const b = clear.factors.find((f) => f.key === 'blockers')!;
+    expect([b.level, b.value, b.detail]).toEqual(['amber', '1', 'No blocked items inside this epic; 1 blocker from another team (OPS-1).']);
+    const both = buildGarage(car(), undefined, undefined, ['OPS-1', 'WEB-2']).factors.find((f) => f.key === 'blockers')!;
+    expect([both.value, both.detail]).toEqual(['6', 'Oldest has waited 6.1 days. Plus 2 blockers from another team (OPS-1, WEB-2).']);
+    expect(buildGarage(car({ blockers: 0, oldestBlockerDays: 0 })).factors.find((f) => f.key === 'blockers')!.detail).toBe('Nothing blocked.');
+  });
+
   it('splits tyre wear by cause, largest first, matching the gauge formula', () => {
     const g = buildGarage(car());
     // 4 blockers × 12 + 6.1 days × 3 = 66.3; 6/30 × 60 = 12; 1 reopen × 6.
