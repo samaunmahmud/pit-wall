@@ -341,6 +341,9 @@ permissions:
     - read:project:jira
     - read:sprint:jira-software
     - write:sprint:jira-software
+    # Teamwork Graph (preview), curated jiraWorkItemHierarchy: the work an epic is
+    # blocked by or linked to. Read as the user, behind the PIT_WALL_TWG variable.
+    - read:graph:issue:jira
   content:
     styles:
       - unsafe-inline
