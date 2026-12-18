@@ -856,3 +856,13 @@ kbd {
 .hero-target-source { margin: 8px 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11px; line-height: 1.4; color: var(--text-3); }
 .hero-target-source b { color: var(--text-2); font-weight: 600; }
 .hero-target-source .link-btn { font-size: inherit; }
+
+/* Teamwork Graph context: quiet unless another team's open work blocks the epic. */
+.tag-context { color: var(--text-2); border-color: var(--edge-strong); background: transparent; }
+.tag-context.is-blocked { color: var(--warn); border-color: var(--warn); }
+.garage-context { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-2); }
+.garage-context .micro { margin-right: 6px; }
+.garage-context.is-blocked { color: var(--text); }
+.tag-context { gap: 3px; }
+.epic-meta { min-width: 0; }
+@media (max-width: 1300px) { .context-chip-text { display: none; } }

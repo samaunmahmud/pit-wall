@@ -2,6 +2,7 @@ import { isFailureCode, type FailureCode, type Result } from '@domain/failure';
 import type { OptimiserResult } from '@domain/optimiser';
 import type { SprintMove } from '@domain/jiraChanges';
 import type { CarTelemetry, RaceConfig, RaceState, StrategyResult, StrategyScenario, TelemetrySnapshot } from '@domain/types';
+import type { RaceContext } from '@domain/context';
 
 /**
  * One API for the UI. Inside Jira (Forge iframe) it calls the resolvers;
@@ -95,6 +96,12 @@ export async function boxEpic(epicKey: string, confirmationCode?: string): Promi
 export async function undoBox(moves: SprintMove[]): Promise<{ status: 'done' | 'demo'; items: number }> {
   if (!inForge) return (await mockApi()).undoBox(moves);
   return call<{ status: 'done' | 'demo'; items: number }>('undoBox', { moves });
+}
+
+/** Teamwork Graph context for the epics; `available: false` when it's switched off or failed. */
+export async function fetchContext(): Promise<RaceContext> {
+  if (!inForge) return (await mockApi()).fetchContext();
+  return call<RaceContext>('getContext');
 }
 
 export interface RaceReport {

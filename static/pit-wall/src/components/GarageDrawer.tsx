@@ -8,6 +8,7 @@ import { CarAvatar } from './RaceCar';
 import { TelemetryTrace } from './TimingTower';
 import { useDialog } from './useDialog';
 import { Term } from './Term';
+import type { EpicContext } from '@domain/context';
 import { plural } from '@domain/format';
 
 const TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
@@ -19,7 +20,7 @@ const CALL_WORD = { box: 'Box', warning: 'Watch', info: 'Radio' } as const;
  * The garage: one epic opened up beside the wall. What colour it is and why,
  * where the tyre wear comes from, what to do, and a way into the work in Jira.
  */
-export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, onSimulateCut, onClose, demo = false, onBoxed }: {
+export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, onSimulateCut, onClose, demo = false, onBoxed, context }: {
   car: CarTelemetry;
   trend?: CarTrend;
   gain?: CutGain;
@@ -34,6 +35,8 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
   demo?: boolean;
   /** After a confirmed box: the wall shows a toast (with undo) and reloads. */
   onBoxed?: (outcome: BoxOutcome) => void;
+  /** Teamwork Graph links for this epic, when there are any. */
+  context?: EpicContext;
 }) {
   const dialog = useDialog<HTMLElement>(onClose);
   const g = useMemo(() => buildGarage(car, gain, elapsed), [car, gain, elapsed]);
@@ -63,6 +66,11 @@ export function GarageDrawer({ car, trend, gain, calls, elapsed, canSimulate, on
           <span className={`tag tag-${TONE[car.state]}`}>{STATE_WORD[car.state]}</span>
           <span>{g.summary}</span>
         </p>
+        {context && (
+          <p className={`garage-context${context.openBlockers.length ? ' is-blocked' : ''}`}>
+            <span className="micro">Teamwork Graph</span> {context.line}
+          </p>
+        )}
 
         <div className="garage-progress" role="img" aria-label={`${car.done} done, ${car.inProgress} in progress, ${todo} to do, of ${car.total}`}>
           <div className="garage-bar" aria-hidden="true">

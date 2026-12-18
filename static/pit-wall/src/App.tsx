@@ -5,7 +5,8 @@ import { hasReliableForecast } from '@domain/readiness';
 import { replayFrames, replayRadio } from '@domain/replay';
 import { buildTrends } from '@domain/trends';
 import type { RaceState, TelemetrySnapshot } from '@domain/types';
-import { asPitWallError, fetchRaceState, fetchSnapshots, setDemo, undoBox, type BoxOutcome, type PitWallError } from './api';
+import { asPitWallError, fetchContext, fetchRaceState, fetchSnapshots, setDemo, undoBox, type BoxOutcome, type PitWallError } from './api';
+import { contextRadioCalls, type RaceContext } from '@domain/context';
 import { DemoBanner, PanelBoundary, Toast, type ToastMessage } from './components/Feedback';
 import { FAILURE_COPY } from '@domain/failure';
 import { FailureScreen } from './components/FailureScreen';
@@ -135,6 +136,24 @@ export default function App() {
     };
   }, [race]);
 
+  // Teamwork Graph context, also after the race and also optional: no context is never an error.
+  const [raceContext, setRaceContext] = useState<RaceContext | null>(null);
+  useEffect(() => {
+    if (!race) return;
+    let live = true;
+    setRaceContext(null);
+    fetchContext()
+      .then((c) => live && setRaceContext(c))
+      .catch((e) => console.warn('Teamwork Graph context unavailable', e));
+    return () => {
+      live = false;
+    };
+  }, [race]);
+  const contextByEpic = useMemo(
+    () => (raceContext?.available ? Object.fromEntries(raceContext.epics.map((e) => [e.epicKey, e])) : undefined),
+    [raceContext],
+  );
+
   const trends = useMemo(
     () => (race && snapshots ? buildTrends(snapshots, race.cars, new Date(race.generatedAt)) : undefined),
     [race, snapshots],
@@ -156,10 +175,16 @@ export default function App() {
   }, []);
 
   // Trend calls arrive with the history, after the live calls they follow.
-  const radio = useMemo(
-    () => (race && trends ? [...race.radio, ...tyreTrendRadioCalls(race.cars, trends, new Date(race.generatedAt))] : race?.radio ?? []),
-    [race, trends],
-  );
+  const radio = useMemo(() => {
+    if (!race) return [];
+    const now = new Date(race.generatedAt);
+    const names = Object.fromEntries(race.cars.map((c) => [c.epicKey, c.name]));
+    return [
+      ...race.radio,
+      ...(raceContext ? contextRadioCalls(raceContext, names, now) : []),
+      ...(trends ? tyreTrendRadioCalls(race.cars, trends, now) : []),
+    ];
+  }, [race, trends, raceContext]);
 
   // Start on the car the radio is most worried about, so the circuit panel's
   // telemetry trace shows the biggest problem without a click.
@@ -269,7 +294,7 @@ export default function App() {
           <NoticeStrip notices={race.notices} />
           <main className="grid">
             <PanelBoundary name="Timing tower">
-              <TimingTower cars={race.cars} trends={trends} selected={selected} onSelect={setSelected} onOpen={openGarage} />
+              <TimingTower cars={race.cars} trends={trends} context={contextByEpic} selected={selected} onSelect={setSelected} onOpen={openGarage} />
             </PanelBoundary>
             <PanelBoundary name="Circuit">
             <Track
@@ -341,6 +366,7 @@ export default function App() {
           onClose={closeGarage}
           demo={demo}
           onBoxed={onBoxed}
+          context={contextByEpic?.[garageCar.epicKey]}
         />
         </Suspense>
         </PanelBoundary>

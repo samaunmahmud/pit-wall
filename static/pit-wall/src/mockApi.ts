@@ -15,6 +15,7 @@ import { findStrategy, struggling, type OptimiserResult } from '@domain/optimise
 import { isConfirmed, planBoxEpic, type SprintMove } from '@domain/jiraChanges';
 import type { CarTelemetry, RaceConfig, RaceState, StrategyResult, StrategyScenario, TelemetrySnapshot } from '@domain/types';
 import { PitWallError, type BoxOutcome, type RaceReport, type RaceSetup } from './api';
+import { summarizeEpicContext, type RaceContext } from '@domain/context';
 
 /**
  * Local mock mode (`npm run dev:ui`): the same API as the resolvers, answered from the
@@ -84,6 +85,20 @@ export const fetchRaceReport = (race: RaceState): Promise<RaceReport> =>
   mock(() => ({ text: race.radio.map((r) => r.message).join('\n'), source: 'mock' as const }));
 
 export const fetchConfig = (): Promise<RaceConfig> => mock(currentMockConfig);
+
+/** Off in mock mode unless `?twg=1`, so screenshots match a site without Teamwork Graph. */
+export const fetchContext = (): Promise<RaceContext> =>
+  mock(() => {
+    if (mockDemo || new URLSearchParams(window.location.search).get('twg') !== '1') return { available: false, epics: [] };
+    const blocker = { key: 'OPS-12', projectKey: 'OPS', open: true, relation: 'blocked_by' as const };
+    const page = { key: 'WEB-31', projectKey: 'WEB', open: false, relation: 'linked' as const };
+    return {
+      available: true,
+      epics: [summarizeEpicContext('PIT', 'PIT-4', [blocker, page]), summarizeEpicContext('PIT', 'PIT-2', [{ ...page, key: 'WEB-30' }])].filter(
+        (e): e is NonNullable<typeof e> => e !== null,
+      ),
+    };
+  });
 
 export async function saveConfig(setup: RaceSetup): Promise<RaceConfig> {
   const now = new Date();

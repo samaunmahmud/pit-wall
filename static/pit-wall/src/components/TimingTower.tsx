@@ -7,9 +7,12 @@ import { CarAvatar } from './RaceCar';
 import { Sparkline } from './Sparkline';
 import { Term } from './Term';
 import { plural } from '@domain/format';
+import type { EpicContext } from '@domain/context';
 
-export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
+export function TimingTower({ cars, trends, context, selected, onSelect, onOpen }: {
   cars: CarTelemetry[];
+  /** Teamwork Graph links per epic key; absent when off. */
+  context?: Record<string, EpicContext>;
   /** Absent while history loads or if it failed; the tower works without it. */
   trends?: RaceTrends;
   selected: string | null;
@@ -65,6 +68,7 @@ export function TimingTower({ cars, trends, selected, onSelect, onOpen }: {
                     <span className="epic-meta">
                       <span className="epic-key">{c.epicKey}</span>
                       <span className={`tag tag-sm tag-${STATE[c.state].tone}`}>{STATE[c.state].word}</span>
+                      {context?.[c.epicKey] && <ContextChip ctx={context[c.epicKey]!} />}
                     </span>
                   </span>
                 </span>
@@ -230,5 +234,17 @@ function TraceRow({ name, values, min, max, value, tone, label }: {
       <dd className="trace-chart"><Sparkline values={values} min={min} max={max} tone={tone} label={label} /></dd>
       <dd className="trace-value mono">{value}</dd>
     </div>
+  );
+}
+
+/** Work outside the project this epic depends on, from Teamwork Graph. The full line is in the garage. */
+function ContextChip({ ctx }: { ctx: EpicContext }) {
+  const blocked = ctx.openBlockers.length > 0;
+  return (
+    <span className={`tag tag-sm tag-context${blocked ? ' is-blocked' : ''}`} title={ctx.line}>
+      <span aria-hidden="true">⛓</span>
+      <span className="context-chip-text" aria-hidden="true">{blocked ? ctx.openBlockers[0]!.projectKey : ctx.links.length}</span>
+      <span className="sr-only">. {ctx.line}</span>
+    </span>
   );
 }
