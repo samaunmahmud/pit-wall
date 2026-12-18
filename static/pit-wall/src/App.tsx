@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { tyreTrendRadioCalls } from '@domain/radio';
 import { mostUrgentCall, radioFeed } from '@domain/raceStatus';
 import { hasReliableForecast } from '@domain/readiness';
@@ -8,22 +8,28 @@ import type { RaceState, TelemetrySnapshot } from '@domain/types';
 import { asPitWallError, fetchRaceState, fetchSnapshots, setDemo, undoBox, type BoxOutcome, type PitWallError } from './api';
 import { DemoBanner, PanelBoundary, Toast, type ToastMessage } from './components/Feedback';
 import { FAILURE_COPY } from '@domain/failure';
-import { DebriefPanel } from './components/DebriefPanel';
 import { FailureScreen } from './components/FailureScreen';
 import { FirstRunTour, tourSeen } from './components/FirstRunTour';
-import { GarageDrawer } from './components/GarageDrawer';
 import { HeroStrip } from './components/HeroStrip';
 import { LoadingWall } from './components/LoadingWall';
 import { EmptyGrid, NoticeStrip } from './components/Notices';
 import { QualifyingPanel } from './components/QualifyingPanel';
 import { RadioFeed } from './components/RadioFeed';
 import { ReplayBar } from './components/ReplayBar';
-import { SettingsPanel } from './components/SettingsPanel';
 import { ShortcutsHelp, useShortcuts, type ShortcutAction } from './components/Shortcuts';
 import { StrategyPanel, type CutRequest } from './components/StrategyPanel';
 import { TelemetryTrace, TimingTower } from './components/TimingTower';
 import { TopBar } from './components/TopBar';
 import { Track } from './components/Track';
+
+// Dialogs load after the wall has painted (and are prefetched once it has), so the
+// first paint inside Jira only waits for what is on screen.
+const loadSettings = () => import('./components/SettingsPanel');
+const loadDebrief = () => import('./components/DebriefPanel');
+const loadGarage = () => import('./components/GarageDrawer');
+const SettingsPanel = lazy(() => loadSettings().then((m) => ({ default: m.SettingsPanel })));
+const DebriefPanel = lazy(() => loadDebrief().then((m) => ({ default: m.DebriefPanel })));
+const GarageDrawer = lazy(() => loadGarage().then((m) => ({ default: m.GarageDrawer })));
 
 export default function App() {
   const [race, setRace] = useState<RaceState | null>(null);
@@ -59,6 +65,14 @@ export default function App() {
   }, []);
 
   useEffect(load, [load]);
+
+  // Once the wall is up, fetch the dialogs in the background so they open instantly.
+  const ready = race !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => void Promise.all([loadGarage(), loadDebrief(), loadSettings()]).catch(() => undefined), 300);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   /** Demo on or off: the server remembers it per project, so Rovo answers about the same race. */
   const switchDemo = useCallback((on: boolean) => {
@@ -294,6 +308,7 @@ export default function App() {
           </main>
         </>
       )}
+      <Suspense fallback={null}>
       {setupOpen && <PanelBoundary name="Race setup"><SettingsPanel onClose={closeSetup} onSaved={onSetupSaved} /></PanelBoundary>}
       {debriefOpen && <PanelBoundary name="Debrief"><DebriefPanel race={race} onClose={closeDebrief} /></PanelBoundary>}
       {keysOpen && <ShortcutsHelp onClose={closeKeys} onTour={tourReady ? startTour : undefined} />}
@@ -315,6 +330,7 @@ export default function App() {
         />
         </PanelBoundary>
       )}
+      </Suspense>
     </div>
   );
 }
