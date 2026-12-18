@@ -12,10 +12,16 @@ vi.mock('../src/jira/client', () => ({
       parentKey: id === '504' ? 'PIT-3' : null,
     })),
   ),
-  fetchBlockedByKeys: vi.fn(async () => new Map([['PIT-3', new Set(['OPS-9'])]])),
+  fetchEpicIssueLinks: vi.fn(async () => new Map()),
 }));
 
 import { buildEpicLinksQuery, fetchRaceContext, parseEpicLinks } from '../src/graph/teamworkGraph';
+import { fetchEpicIssueLinks } from '../src/jira/client';
+
+const ownLinks = (m: Record<string, { key: string; relation: 'blocked_by' | 'linked' }[]>) =>
+  vi.mocked(fetchEpicIssueLinks).mockResolvedValueOnce(
+    new Map(Object.entries(m).map(([k, ls]) => [k, ls.map((l) => ({ ...l, projectKey: l.key.split('-')[0]!, open: true }))])),
+  );
 
 const CLOUD = 'aa77f774-0000-0000-0000-000000000000';
 const ari = (id: string) => `ari:cloud:jira:${CLOUD}:issue/${id}`;
@@ -51,10 +57,21 @@ describe('fetchRaceContext', () => {
     graph.requestTeamworkGraph.mockResolvedValue(
       json({ data: { blocked_by_0: null, linked_0: null, any_0: { edges: [{ node: { id: ari('503') } }, { node: { id: ari('504') } }] } }, errors: [{ message: 'In evaluation not implemented yet' }] }),
     );
+    ownLinks({ 'PIT-3': [{ key: 'OPS-9', relation: 'blocked_by' }] });
     const c = await fetchRaceContext('PIT', CLOUD, epics);
     expect(c.epics).toHaveLength(1);
     expect(c.epics[0]).toMatchObject({ epicKey: 'PIT-3', chip: 'Blocked by OPS' });
     expect(c.epics[0]!.links.map((l) => l.key)).toEqual(['OPS-9']);
+  });
+
+  it("adds the epic's own Jira links the graph page left out", async () => {
+    graph.requestTeamworkGraph.mockResolvedValue(json({ data: { any_0: { edges: [] }, any_1: { edges: [] } } }));
+    ownLinks({ 'PIT-3': [{ key: 'OPS-9', relation: 'blocked_by' }], 'PIT-4': [{ key: 'OPS-2', relation: 'linked' }] });
+    const c = await fetchRaceContext('PIT', CLOUD, epics);
+    expect(c.epics.map((e) => [e.epicKey, e.chip, e.line])).toEqual([
+      ['PIT-3', 'Blocked by OPS', 'Linked: 1 open blocker in OPS.'],
+      ['PIT-4', '1 linked', 'Linked: 1 related item in OPS.'],
+    ]);
   });
 
   it('falls back quietly when the graph errors or answers without data', async () => {

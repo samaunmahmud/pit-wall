@@ -1,7 +1,7 @@
 import api from '@forge/api';
 import { issueAri, issueIdFromAri, summarizeEpicContext, type EpicContext, type LinkRelation, type RaceContext } from '../domain/context';
 import type { Epic } from '../domain/types';
-import { fetchBlockedByKeys, fetchIssueRefs } from '../jira/client';
+import { fetchEpicIssueLinks, fetchIssueRefs } from '../jira/client';
 
 /**
  * Teamwork Graph: the organisational context around the release's epics.
@@ -92,27 +92,33 @@ export async function fetchRaceContext(projectKey: string, cloudId: string | und
       console.warn(`Teamwork Graph ${projectKey}: partial errors: ${body.errors.length}; ${[...kinds].map(([k, n]) => `${n}× ${k}`).join(' | ')}`);
     }
     const perEpic = parseEpicLinks(body.data, withIds);
-    const [refList, blockedBy] = await Promise.all([
+    const [refList, issueLinks] = await Promise.all([
       fetchIssueRefs(perEpic.flatMap((p) => p.links.map((l) => l.issueId))),
-      fetchBlockedByKeys(withIds.map((e) => e.key)),
+      fetchEpicIssueLinks(withIds.map((e) => e.key)),
     ]);
     const refs = new Map(refList.map((r) => [r.id, r]));
     const out: EpicContext[] = [];
+    let fromJiraOnly = 0;
     for (const p of perEpic) {
-      const linked = p.links.flatMap((l) => {
+      const own = issueLinks.get(p.epicKey) ?? [];
+      const blockedBy = new Set(own.filter((l) => l.relation === 'blocked_by').map((l) => l.key));
+      const fromGraph = p.links.flatMap((l) => {
         const r = refs.get(l.issueId);
         // The epic's own stories come back from the unfiltered field: they are the race, not context.
         if (!r || r.key === p.epicKey || r.parentKey === p.epicKey) return [];
-        const relation: LinkRelation = l.relation === 'blocked_by' || blockedBy.get(p.epicKey)?.has(r.key) ? 'blocked_by' : 'linked';
+        const relation: LinkRelation = l.relation === 'blocked_by' || blockedBy.has(r.key) ? 'blocked_by' : 'linked';
         return [{ key: r.key, projectKey: r.projectKey, open: r.open, relation }];
       });
-      const c = summarizeEpicContext(projectKey, p.epicKey, linked);
+      const seen = new Set(fromGraph.map((w) => w.key));
+      const extra = own.filter((l) => !seen.has(l.key));
+      fromJiraOnly += extra.length;
+      const c = summarizeEpicContext(projectKey, p.epicKey, [...fromGraph, ...extra]);
       if (c) out.push(c);
     }
     // Counts only, so it is safe in forge logs.
     const answered = FAMILIES.map((f) => `${f} ${withIds.filter((_, i) => body.data![`${f}_${i}`]).length}/${withIds.length}`).join(', ');
     const raw = perEpic.map((p) => `${p.epicKey}:${p.links.length}`).join(' ');
-    console.log(`Teamwork Graph ${projectKey}: epics=${withIds.length} withLinks=${out.length} links=${out.reduce((n, c) => n + c.links.length, 0)} answered=[${answered}] graphIds=[${raw}] resolved=${refs.size}`);
+    console.log(`Teamwork Graph ${projectKey}: epics=${withIds.length} withLinks=${out.length} links=${out.reduce((n, c) => n + c.links.length, 0)} answered=[${answered}] graphIds=[${raw}] resolved=${refs.size} fromJiraLinksOnly=${fromJiraOnly}`);
     return { available: true, epics: out };
   } catch (err) {
     console.warn(`Teamwork Graph ${projectKey}: unavailable`, err);

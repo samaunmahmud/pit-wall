@@ -172,22 +172,43 @@ export async function fetchIssueRefs(ids: string[]): Promise<{ id: string; key: 
   }));
 }
 
+type LinkedIssue = { key?: string; fields?: { status?: { statusCategory?: { key?: string } } } };
 interface RawLinks {
   key: string;
-  fields?: { issuelinks?: { type?: { inward?: string }; inwardIssue?: { key?: string } }[] };
+  fields?: { issuelinks?: { type?: { inward?: string }; inwardIssue?: LinkedIssue; outwardIssue?: LinkedIssue }[] };
 }
 
-/** Per epic, the keys of the issues Jira's own links say it "is blocked by". Names how a Teamwork Graph link relates. */
-export async function fetchBlockedByKeys(epicKeys: string[]): Promise<Map<string, Set<string>>> {
+export interface EpicIssueLink {
+  key: string;
+  projectKey: string;
+  open: boolean;
+  relation: 'blocked_by' | 'linked';
+}
+
+/**
+ * Per epic, the work items its own Jira issue links point at, as the user. They say
+ * which graph links are blockers, and they fill in links the graph's 25-item page
+ * leaves out when an epic's own children crowd it.
+ */
+export async function fetchEpicIssueLinks(epicKeys: string[]): Promise<Map<string, EpicIssueLink[]>> {
   const keys = epicKeys.filter((k) => /^[A-Z][A-Z0-9_]*-\d+$/.test(k)).slice(0, 100);
-  const out = new Map<string, Set<string>>();
+  const out = new Map<string, EpicIssueLink[]>();
   if (keys.length === 0) return out;
   const raw = await searchJql<RawLinks>(`key in (${keys.join(',')})`, 'user', false, ['issuelinks']);
   for (const r of raw) {
-    const blockers = (r.fields?.issuelinks ?? [])
-      .filter((l) => l.inwardIssue?.key && /blocked by/i.test(l.type?.inward ?? ''))
-      .map((l) => l.inwardIssue!.key!);
-    out.set(r.key, new Set(blockers));
+    const links = (r.fields?.issuelinks ?? []).flatMap((l): EpicIssueLink[] => {
+      const other = l.inwardIssue ?? l.outwardIssue;
+      if (!other?.key) return [];
+      // An inward link reads "<epic> is blocked by <other>" when its type's inward words say so.
+      const blocked = !!l.inwardIssue && /blocked by/i.test(l.type?.inward ?? '');
+      return [{
+        key: other.key,
+        projectKey: other.key.split('-')[0]!,
+        open: other.fields?.status?.statusCategory?.key !== 'done',
+        relation: blocked ? 'blocked_by' : 'linked',
+      }];
+    });
+    out.set(r.key, links);
   }
   return out;
 }

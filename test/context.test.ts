@@ -13,14 +13,14 @@ describe('summarizeEpicContext', () => {
     const c = summarizeEpicContext('PIT', 'PIT-3', [w('OPS-7', 'blocked_by'), w('OPS-9', 'linked'), w('WEB-2', 'linked'), w('OPS-1', 'blocked_by', false)])!;
     expect(c.openBlockers.map((x) => x.key)).toEqual(['OPS-7']);
     expect(c.chip).toBe('Blocked by OPS');
-    expect(c.line).toBe('Linked: 1 open blocker in OPS, 3 linked items in OPS and WEB.');
+    expect(c.line).toBe('Linked: 1 open blocker in OPS, 3 related items in OPS and WEB.');
   });
 
   it('does not call same-project work a cross-team blocker', () => {
     const c = summarizeEpicContext('PIT', 'PIT-3', [w('PIT-40', 'blocked_by')])!;
     expect(c.openBlockers).toEqual([]);
     expect(c.chip).toBe('1 linked');
-    expect(c.line).toBe('Linked: 1 linked item in PIT.');
+    expect(c.line).toBe('Linked: 1 related item in PIT.');
   });
 
   it('keeps one entry per work item, preferring the blocking relation', () => {

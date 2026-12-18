@@ -26,7 +26,7 @@ export interface EpicContext {
   links: LinkedWork[];
   /** Short chip for the tower row, e.g. "Blocked by OPS" or "3 linked". */
   chip: string;
-  /** One line for the garage, e.g. "Linked: 1 open blocker in OPS, 2 linked items in OPS and WEB". */
+  /** One line for the garage, e.g. "Linked: 1 open blocker in OPS, 2 related items in OPS and WEB". */
   line: string;
 }
 
@@ -60,7 +60,7 @@ export function summarizeEpicContext(projectKey: string, epicKey: string, raw: L
   const others = links.filter((w) => !openBlockers.includes(w));
   const parts: string[] = [];
   if (openBlockers.length) parts.push(`${plural(openBlockers.length, 'open blocker')} in ${listWords(projectsOf(openBlockers))}`);
-  if (others.length) parts.push(`${plural(others.length, 'linked item')} in ${listWords(projectsOf(others))}`);
+  if (others.length) parts.push(`${plural(others.length, 'related item')} in ${listWords(projectsOf(others))}`);
 
   return {
     epicKey,
