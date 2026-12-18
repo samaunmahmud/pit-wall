@@ -1,11 +1,3 @@
-# --- Private project brief (never commit) ---
-samaun.md
-
-# --- Local AI tooling settings (never commit) ---
-.claude/
-CLAUDE.md
-CLAUDE.local.md
-
 # --- Dependencies ---
 node_modules/
 static/*/node_modules/
