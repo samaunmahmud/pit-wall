@@ -17,6 +17,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Software Teams).
 - **Replay:** two weeks of race history, rebuilt from Jira dates on day one and kept by a daily snapshot.
 - **Debrief:** a stakeholder update in plain language, plus a race report worded by Forge LLMs, with a deterministic fallback.
 - **Rovo Race Engineer:** an agent with 10 actions: `forecast-release`, `risk-radar`, `simulate-strategy`, `find-strategy`, `draft-update`, `preview-change`, `flag-blocked`, `comment-on-issue`, `move-to-next-sprint` and `box-epic`. Writes need one confirmation. A read-only preview returns a plain-English summary and a code, the write action only writes with that code, and Rovo's own confirmation card is the only prompt.
+- **Cross-team context:** Teamwork Graph shows the work in other projects each epic is blocked by or linked to, as a chip on the epic, a line in its garage and a radio call.
 - **Demo race:** for empty projects, so anyone can try every feature in seconds without touching their data. Demo mode refuses every write on the server.
 
 ## Principles
@@ -67,7 +68,7 @@ scripts/seed/     demo data generator
 
 ## Quality
 
-- **387 unit tests** (vitest) over the domain, the Jira mapping, paging limits, resolvers and Rovo actions.
+- **405 unit tests** (vitest) over the domain, the Jira mapping, paging limits, resolvers and Rovo actions.
 - Typed failures with plain-language copy, an error boundary around every panel, loading skeletons, and a 2,000-item / 12-second cap on big projects with an on-screen notice.
 - Keyboard shortcuts (`?`), a 3-step first-run tour, tooltips for every racing term, reduced-motion support, and layouts checked at 1440, 1150 and 390 px.
 
