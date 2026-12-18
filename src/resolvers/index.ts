@@ -1,12 +1,12 @@
 import Resolver from '@forge/resolver';
-import { hasErrors, mergeRaceConfig, resolveRaceStart, validateRaceConfig } from '../domain/config';
+import { ensureRaceConfig, hasErrors, mergeRaceConfig, resolveRaceStart, validateRaceConfig } from '../domain/config';
 import type { Failure, Result } from '../domain/failure';
 import type { RaceConfig } from '../domain/types';
 import { JiraRequestError, fetchFirstCreated } from '../jira/client';
 import { writeRaceReport } from '../llm/raceEngineer';
 import { findRaceStrategy, getHistory, getRaceState, runStrategy } from '../raceService';
 import { boxEpic, undoBox } from '../changes';
-import { getRaceConfig, saveRaceConfig, setDemoMode, trackProject } from '../storage/snapshots';
+import { getStoredRaceConfig, saveRaceConfig, setDemoMode, trackProject } from '../storage/snapshots';
 
 const resolver = new Resolver();
 
@@ -84,14 +84,23 @@ async function withRaceStart(config: RaceConfig): Promise<RaceConfig> {
   return resolveRaceStart(config, first ? [first] : []);
 }
 
+/** The project's setup as stored; on a project's first visit, the default is worked out and stored once. */
+async function storedOrInitialConfig(projectKey: string): Promise<RaceConfig> {
+  const stored = await getStoredRaceConfig(projectKey);
+  if (stored) return ensureRaceConfig(stored, projectKey, []).config;
+  const first = await fetchFirstCreated(projectKey);
+  const { config } = ensureRaceConfig(undefined, projectKey, first ? [first] : []);
+  await saveRaceConfig(config);
+  return config;
+}
+
 define('getConfig', async ({ payload, context }) => {
-  const projectKey = projectKeyFrom(context, payload);
-  return withRaceStart(await getRaceConfig(projectKey));
+  return storedOrInitialConfig(projectKeyFrom(context, payload));
 });
 
 define('saveConfig', async ({ payload, context }) => {
   const projectKey = projectKeyFrom(context, payload);
-  const config = await withRaceStart(mergeRaceConfig(await getRaceConfig(projectKey), payload?.config));
+  const config = await withRaceStart(mergeRaceConfig(await storedOrInitialConfig(projectKey), payload?.config));
   const errors = validateRaceConfig(config);
   if (hasErrors(errors)) throw new InvalidInputError(Object.values(errors).join(' '));
   await saveRaceConfig(config);

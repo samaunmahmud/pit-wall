@@ -4,6 +4,7 @@ import {
   autoRaceStart,
   resolveRaceStart,
   defaultRaceConfig,
+  ensureRaceConfig,
   hasErrors, isIsoDate, mergeRaceConfig, normalizeRaceConfig, validateRaceConfig } from '../src/domain/config';
 import { buildMockRace, mockRaceConfig } from '../src/domain/mockRace';
 import type { RaceConfig } from '../src/domain/types';
@@ -14,6 +15,7 @@ const valid: RaceConfig = {
   raceStart: '2026-10-01',
   raceStartAuto: false,
   targetDate: '2026-12-20',
+  targetAuto: false,
   throughputWeeks: 12,
   blockedStatuses: ['Blocked'],
   blockedLabels: ['blocked'],
@@ -39,6 +41,7 @@ describe('defaultRaceConfig', () => {
       raceStart: '2026-10-11',
       raceStartAuto: true,
       targetDate: '2026-12-20',
+      targetAuto: true,
       throughputWeeks: 12,
       blockedStatuses: ['Blocked'],
       blockedLabels: ['blocked'],
@@ -204,5 +207,43 @@ describe('automatic race start', () => {
     expect(mergeRaceConfig({ ...valid, raceStartAuto: true }, { raceStart: '2026-11-12', raceStartAuto: false }))
       .toMatchObject({ raceStart: '2026-11-12', raceStartAuto: false });
     expect(mergeRaceConfig(valid, { raceStartAuto: 'yes' }).raceStartAuto).toBe(false);
+  });
+});
+
+describe('the default target never rolls', () => {
+  const DAY = 86_400_000;
+  const created = ['2026-11-09T21:07:00Z', '2026-11-20T10:00:00Z'];
+
+  it('is worked out once, then read back unchanged on every later day', () => {
+    const day1 = new Date('2026-12-17T09:00:00Z');
+    const first = ensureRaceConfig(undefined, 'PIT', created, day1);
+    expect(first.created).toBe(true);
+    expect(first.config).toMatchObject({ targetDate: '2027-01-28', targetAuto: true, raceStart: '2026-11-09', raceStartAuto: true });
+
+    // What the store holds after the first load, round-tripped as JSON like KVS does.
+    const stored = JSON.parse(JSON.stringify(first.config));
+    for (let d = 1; d <= 30; d++) {
+      const later = new Date(day1.getTime() + d * DAY);
+      // Even with new, older issues showing up, nothing stored is recomputed.
+      const again = ensureRaceConfig(stored, 'PIT', ['2026-10-01T00:00:00Z', ...created], later);
+      expect(again.created).toBe(false);
+      expect(again.config).toEqual(first.config);
+    }
+  });
+
+  it('only the unsaved default moves with the calendar, which is why it is stored', () => {
+    const a = defaultRaceConfig('PIT', new Date('2026-12-17T09:00:00Z'));
+    const b = defaultRaceConfig('PIT', new Date('2026-12-18T09:00:00Z'));
+    expect(a.targetDate).not.toBe(b.targetDate);
+  });
+
+  it('stays automatic when race setup is saved with the same date, and becomes yours when you pick another', () => {
+    const base = ensureRaceConfig(undefined, 'PIT', created, new Date('2026-12-17T09:00:00Z')).config;
+    expect(mergeRaceConfig(base, { targetDate: base.targetDate, throughputWeeks: 10 }).targetAuto).toBe(true);
+    expect(mergeRaceConfig(base, { targetDate: '2027-01-29' })).toMatchObject({ targetDate: '2027-01-29', targetAuto: false });
+  });
+
+  it('treats a target saved before the flag existed as chosen', () => {
+    expect(normalizeRaceConfig({ raceStart: '2026-10-01', targetDate: '2026-12-20' }, 'PIT', now).targetAuto).toBe(false);
   });
 });

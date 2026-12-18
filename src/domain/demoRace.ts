@@ -142,6 +142,7 @@ export function demoRaceConfig(projectKey: string, now = new Date()): RaceConfig
     raceStart,
     raceStartAuto: false,
     targetDate,
+    targetAuto: false,
     throughputWeeks: RACE_WEEKS_DONE,
   };
 }

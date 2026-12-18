@@ -153,6 +153,8 @@ export interface RaceState {
 export interface RacePlan {
   raceStart: string;
   targetDate: string;
+  /** The target is Pit Wall's default, not one someone chose in race setup. Optional so older payloads still parse. */
+  targetAuto?: boolean;
   /** 0.01..1 share of the race gone (domain/telemetry raceElapsedShare). */
   elapsed: number;
 }
@@ -162,11 +164,14 @@ export interface RaceConfig {
   projectKey: string;
   raceStart: string; // YYYY-MM-DD
   /**
-   * True until someone picks a start date: the start is then worked out from the
-   * project on every load (domain/config autoRaceStart), so it is never stale.
+   * True until someone picks a start date. The automatic start (domain/config
+   * autoRaceStart) is worked out once, when the setup is first stored, and again
+   * only when race setup is saved: it never moves on its own.
    */
   raceStartAuto: boolean;
   targetDate: string; // YYYY-MM-DD
+  /** True while the target is Pit Wall's default (stored once, never rolling) rather than one someone chose. */
+  targetAuto: boolean;
   /** How many recent weeks of throughput feed the forecast. */
   throughputWeeks: number;
   /** Status-name fragments that mean blocked (see domain/blocked). */

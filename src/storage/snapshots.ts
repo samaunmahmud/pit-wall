@@ -35,6 +35,11 @@ export async function getRaceConfig(projectKey: string): Promise<RaceConfig> {
   return normalizeRaceConfig(await kvs.get(configKey(projectKey)), projectKey);
 }
 
+/** The setup exactly as stored (undefined when the project has none yet), for ensureRaceConfig. */
+export async function getStoredRaceConfig(projectKey: string): Promise<unknown> {
+  return kvs.get(configKey(projectKey));
+}
+
 export async function saveRaceConfig(config: RaceConfig): Promise<void> {
   await kvs.set(configKey(config.projectKey), config);
   await trackProject(config.projectKey);

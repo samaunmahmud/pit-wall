@@ -1,5 +1,5 @@
 import { weeklyScopeGrowth, weeklyThroughputSamples } from './domain/forecast';
-import { resolveRaceStart } from './domain/config';
+import { ensureRaceConfig, normalizeRaceConfig } from './domain/config';
 import { assembleRaceState } from './domain/race';
 import { simulateStrategy, type StrategyContext } from './domain/strategy';
 import { findStrategy, struggling, type OptimiserResult } from './domain/optimiser';
@@ -8,7 +8,7 @@ import type { RaceState, StrategyResult, StrategyScenario, TelemetrySnapshot, Wo
 import { fetchActiveSprint, fetchEpics, fetchWorkItems } from './jira/client';
 import { buildDemoRace, demoSnapshots, demoStrategyContext, DEMO_PROJECT } from './domain/demoRace';
 import { mergeSnapshots, rebuildSnapshots } from './domain/history';
-import { getDemoMode, getRaceConfig, getRecentSnapshots } from './storage/snapshots';
+import { getDemoMode, getRecentSnapshots, getStoredRaceConfig, saveRaceConfig } from './storage/snapshots';
 
 /**
  * Orchestration: Jira -> domain -> RaceState. The single entry point used by the
@@ -23,13 +23,22 @@ function scopeGrowth(items: WorkItem[], raceStart: string, windowWeeks: number, 
 
 export async function loadRace(projectKey: string, as: Requester = 'user') {
   // The blocked rules live in the config, so it loads before the issues are mapped.
-  const stored = await getRaceConfig(projectKey);
+  const stored = await getStoredRaceConfig(projectKey);
+  const rules = normalizeRaceConfig(stored, projectKey);
   const [epics, { items, truncated }] = await Promise.all([
     fetchEpics(projectKey, as),
-    fetchWorkItems(projectKey, as, { statuses: stored.blockedStatuses, labels: stored.blockedLabels }),
+    fetchWorkItems(projectKey, as, { statuses: rules.blockedStatuses, labels: rules.blockedLabels }),
   ]);
   const now = new Date();
-  const config = resolveRaceStart(stored, items.map((i) => i.created), now);
+  // First load of a project: store its setup now, so the default target and the
+  // automatic start stay fixed from today on instead of rolling with the calendar.
+  const { config, created } = ensureRaceConfig(stored, projectKey, items.map((i) => i.created), now);
+  if (created) {
+    await saveRaceConfig(config).then(
+      () => console.log(`Race setup ${projectKey}: stored the default (target ${config.targetDate}, start ${config.raceStart})`),
+      (err) => console.error(`Race setup ${projectKey}: storing the default failed`, err),
+    );
+  }
   const throughput = weeklyThroughputSamples(
     items.filter((i) => i.resolved).map((i) => i.resolved!),
     items.map((i) => i.created),

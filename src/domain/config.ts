@@ -62,9 +62,10 @@ export function resolveRaceStart(config: RaceConfig, createdDates: string[], now
 }
 
 /**
- * Used until a project has a saved setup: an automatic race start (filled in
- * from the issues on load; the date here is only a placeholder) and a target six
- * weeks out.
+ * The setup a project starts with: an automatic race start (filled in from the
+ * issues by initialRaceConfig; the date here is only a placeholder) and a target
+ * six weeks out. Relative to `now`, so it must be stored once (ensureRaceConfig)
+ * and never recomputed, or the target would roll forward a day every day.
  */
 export function defaultRaceConfig(projectKey: string, now: Date = new Date()): RaceConfig {
   return {
@@ -72,12 +73,33 @@ export function defaultRaceConfig(projectKey: string, now: Date = new Date()): R
     raceStart: isoDay(now.getTime() - 28 * DAY_MS),
     raceStartAuto: true,
     targetDate: isoDay(now.getTime() + 42 * DAY_MS),
+    targetAuto: true,
     throughputWeeks: 12,
     blockedStatuses: [...DEFAULT_BLOCKED_RULES.statuses],
     blockedLabels: [...DEFAULT_BLOCKED_RULES.labels],
     commitmentItems: null,
     commitmentDays: DEFAULT_COMMITMENT_DAYS,
   };
+}
+
+/** A new project's setup: the default, with the automatic race start worked out from its issues. */
+export function initialRaceConfig(projectKey: string, createdDates: string[], now: Date = new Date()): RaceConfig {
+  return resolveRaceStart(defaultRaceConfig(projectKey, now), createdDates, now);
+}
+
+/**
+ * The setup to race with. A stored setup is used as stored: nothing in it is
+ * recomputed, so the target and race start stay fixed day after day. Without one,
+ * the initial setup is built and `created` says the caller must store it.
+ */
+export function ensureRaceConfig(
+  stored: unknown,
+  projectKey: string,
+  createdDates: string[],
+  now: Date = new Date(),
+): { config: RaceConfig; created: boolean } {
+  if (stored && typeof stored === 'object') return { config: normalizeRaceConfig(stored, projectKey, now), created: false };
+  return { config: initialRaceConfig(projectKey, createdDates, now), created: true };
 }
 
 /** Null, or a number; anything else (a string from a form, undefined) becomes null. */
@@ -97,6 +119,8 @@ export function normalizeRaceConfig(stored: unknown, projectKey: string, now: Da
     // A setup saved before auto starts existed has a date someone chose: keep it manual.
     raceStartAuto: typeof s.raceStartAuto === 'boolean' ? s.raceStartAuto : !isIsoDate(s.raceStart),
     targetDate: isIsoDate(s.targetDate) ? s.targetDate : base.targetDate,
+    // A stored target without the flag was saved from race setup: someone chose it.
+    targetAuto: typeof s.targetAuto === 'boolean' ? s.targetAuto : !isIsoDate(s.targetDate),
     throughputWeeks: typeof s.throughputWeeks === 'number' ? s.throughputWeeks : base.throughputWeeks,
     blockedStatuses: Array.isArray(s.blockedStatuses) ? cleanTerms(s.blockedStatuses) : base.blockedStatuses,
     blockedLabels: Array.isArray(s.blockedLabels) ? cleanTerms(s.blockedLabels) : base.blockedLabels,
@@ -146,6 +170,8 @@ export function mergeRaceConfig(base: RaceConfig, patch: unknown): RaceConfig {
     raceStart: typeof p.raceStart === 'string' ? p.raceStart : base.raceStart,
     raceStartAuto: typeof p.raceStartAuto === 'boolean' ? p.raceStartAuto : base.raceStartAuto,
     targetDate: typeof p.targetDate === 'string' ? p.targetDate : base.targetDate,
+    // Picking a different date makes the target yours; saving the default untouched keeps it automatic.
+    targetAuto: typeof p.targetDate === 'string' && p.targetDate !== base.targetDate ? false : base.targetAuto,
     throughputWeeks: p.throughputWeeks === undefined ? base.throughputWeeks : Number(p.throughputWeeks),
     blockedStatuses: Array.isArray(p.blockedStatuses) ? cleanTerms(p.blockedStatuses) : base.blockedStatuses,
     blockedLabels: Array.isArray(p.blockedLabels) ? cleanTerms(p.blockedLabels) : base.blockedLabels,

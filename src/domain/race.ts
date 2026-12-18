@@ -60,6 +60,7 @@ export function assembleRaceState(input: RaceInputs): RaceState {
     plan: {
       raceStart: config.raceStart,
       targetDate: config.targetDate,
+      targetAuto: config.targetAuto,
       elapsed: raceElapsedShare(config.raceStart, config.targetDate, now),
     },
     source,
