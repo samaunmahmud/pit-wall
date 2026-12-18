@@ -94,7 +94,7 @@ describe('buildStakeholderUpdate', () => {
   it('reports an on-track release with no risks or decisions', () => {
     const u = buildStakeholderUpdate(race([car('A', { done: 10, total: 10 }), car('B')], 0.9));
     expect(u.status).toBe('on_track');
-    expect(u.headline).toBe('90% chance of finishing by 2026-12-16.');
+    expect(u.headline).toBe('90% chance of finishing by 16 Dec 2026.');
     expect(u.progress).toEqual({ done: 15, total: 20, epicsFinished: 1, epics: 2 });
     expect(u.risks).toEqual([]);
     expect(u.decisions).toEqual([]);
@@ -114,7 +114,7 @@ describe('buildStakeholderUpdate', () => {
     expect(u.risks[0]!.severity).toBe('high');
     expect(u.decisions).toEqual([
       'Review scope on B Epic B, C Epic C: cutting or deferring them is the quickest way to recover the date.',
-      'Agree whether 2026-12-16 still holds or should move towards 2026-12-23.',
+      'Agree whether 16 Dec 2026 still holds or should move towards 23 Dec 2026.',
       'Help clear the oldest blocked items.',
     ]);
   });
@@ -137,7 +137,7 @@ describe('buildStakeholderUpdate', () => {
 describe('renderStakeholderUpdate', () => {
   it('renders the mock race as plain text with no people and no racing jargon', () => {
     const text = renderStakeholderUpdate(buildStakeholderUpdate(buildMockRace(NOW)));
-    expect(text).toMatch(/^PIT delivery update, 2026-11-11\n\nStatus: /);
+    expect(text).toMatch(/^PIT delivery update, 11 Nov 2026\n\nStatus: /);
     expect(text).toContain('Decisions needed');
     expect(text).not.toMatch(/box|tyre|lights out|engine|lap/i);
     expect(text).not.toMatch(/assignee|accountId/i);

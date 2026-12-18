@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDnfRate } from '../src/domain/format';
+import { formatDnfRate, longDate } from '../src/domain/format';
 
 describe('formatDnfRate', () => {
   it('hides the row when no simulated race failed to finish', () => {
@@ -21,5 +21,15 @@ describe('formatDnfRate', () => {
   it('treats invalid input as nothing to show', () => {
     expect(formatDnfRate(Number.NaN)).toBeNull();
     expect(formatDnfRate(-0.2)).toBeNull();
+  });
+});
+
+describe('longDate', () => {
+  it('writes day, short month and year, from a date or a timestamp', () => {
+    expect(longDate('2027-01-22')).toBe('22 Jan 2027');
+    expect(longDate('2026-12-05T23:30:00Z')).toBe('5 Dec 2026');
+  });
+  it('returns input it cannot read unchanged', () => {
+    expect(longDate('soon')).toBe('soon');
   });
 });

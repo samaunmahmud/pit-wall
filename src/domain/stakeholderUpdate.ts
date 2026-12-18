@@ -1,4 +1,5 @@
 import { NO_FINISH_VERDICT, finishDateWords, noFinishReason } from './forecast';
+import { longDate } from './format';
 import { hasReliableForecast } from './readiness';
 import { riskScore } from './telemetry';
 import type { CarTelemetry, RaceState } from './types';
@@ -82,7 +83,7 @@ export function buildStakeholderUpdate(state: RaceState): StakeholderUpdate {
       };
     });
 
-  const target = f.targetDate;
+  const target = f.targetDate ? longDate(f.targetDate) : null;
   const headline =
     status === 'no_forecast'
       ? `Not enough completed work yet to forecast a finish date${target ? ` for ${target}` : ''}.`
@@ -110,7 +111,7 @@ export function buildStakeholderUpdate(state: RaceState): StakeholderUpdate {
       const them = high.length === 1 ? 'it' : 'them';
       decisions.push(`Review scope on ${high.map((r) => r.epic).join(', ')}: cutting or deferring ${them} is the quickest way to recover the date.`);
     }
-    if (target && f.p85Date) decisions.push(`Agree whether ${target} still holds or should move towards ${f.p85Date}.`);
+    if (target && f.p85Date) decisions.push(`Agree whether ${target} still holds or should move towards ${longDate(f.p85Date)}.`);
     else if (target) decisions.push(`Agree what to cut or add so that ${target}, or any date, becomes reachable.`);
   }
   if (risks.some((r) => r.concerns.some((c) => c.includes('blocked')))) {
@@ -123,7 +124,7 @@ export function buildStakeholderUpdate(state: RaceState): StakeholderUpdate {
 
   return {
     projectKey: state.projectKey,
-    asOf: state.generatedAt.slice(0, 10),
+    asOf: longDate(state.generatedAt),
     status,
     headline,
     forecast,

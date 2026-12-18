@@ -1,3 +1,4 @@
+import { longDate } from './format';
 import type { DatedForecast, ForecastInput, ForecastResult } from './types';
 
 /** Small, fast, seedable PRNG (mulberry32) so forecasts are reproducible in tests and demos. */
@@ -245,7 +246,7 @@ export function noFinishReason(f: Pick<ForecastResult, 'meanWeeklyThroughput' | 
 
 /** A percentile date for prose: the date, or a plain statement that it lies past the horizon. */
 export function finishDateWords(date: string | null, f: Pick<ForecastResult, 'horizonWeeks'>): string {
-  return date ?? `beyond the ${horizonWords(f.horizonWeeks)} forecast horizon`;
+  return date ? longDate(date) : `beyond the ${horizonWords(f.horizonWeeks)} forecast horizon`;
 }
 
 /** A week with fewer days of data than this says nothing reliable about pace: it is dropped. */
