@@ -1,7 +1,7 @@
 import api from '@forge/api';
 import { issueAri, issueIdFromAri, summarizeEpicContext, type EpicContext, type LinkRelation, type RaceContext } from '../domain/context';
 import type { Epic } from '../domain/types';
-import { fetchIssueRefs } from '../jira/client';
+import { fetchBlockedByKeys, fetchIssueRefs } from '../jira/client';
 
 /**
  * Teamwork Graph: the organisational context around the release's epics.
@@ -21,10 +21,20 @@ import { fetchIssueRefs } from '../jira/client';
 /** Off unless the Forge variable PIT_WALL_TWG is "on" (forge variables set -e production PIT_WALL_TWG on). */
 export const teamworkGraphEnabled = () => process.env.PIT_WALL_TWG === 'on';
 
-/** Enough for a release's epics in one request (two fields per epic). */
+/** Enough for a release's epics in one request (three fields per epic). */
 const MAX_EPICS = 12;
 
 const RELATIONS: Record<LinkRelation, string> = { blocked_by: 'BLOCKED_BY', linked: 'LINKED' };
+
+/**
+ * Field families per epic. The preview backend fails the `kinds:` filter on most
+ * fields ("In evaluation not implemented yet", Dec 2026), so each epic is also
+ * asked without it (`any`): every related work item, children included. Children
+ * are dropped afterwards and Jira's own issue links name the blockers.
+ */
+const FAMILIES = ['blocked_by', 'linked', 'any'] as const;
+type Family = (typeof FAMILIES)[number];
+const kindsArg = (f: Family) => (f === 'any' ? '' : `kinds: [${RELATIONS[f]}], `);
 
 interface HierarchyField {
   edges?: { node?: { id?: string } | null }[] | null;
@@ -33,9 +43,8 @@ interface HierarchyField {
 /** One GraphQL request: per epic, the work it is blocked by and the work linked to it. */
 export function buildEpicLinksQuery(cloudId: string, epics: { id: string }[]): string {
   const fields = epics.flatMap((e, i) =>
-    (Object.keys(RELATIONS) as LinkRelation[]).map(
-      (rel) =>
-        `${rel}_${i}: jiraWorkItemHierarchy(id: "${issueAri(cloudId, e.id)}", kinds: [${RELATIONS[rel]}], first: 25) { edges { node { ... on JiraWorkItem { id } } } }`,
+    FAMILIES.map(
+      (f) => `${f}_${i}: jiraWorkItemHierarchy(id: "${issueAri(cloudId, e.id)}", ${kindsArg(f)}first: 25) { edges { node { ... on JiraWorkItem { id } } } }`,
     ),
   );
   return `query pitWall_epicLinks {\n  ${fields.join('\n  ')}\n}`;
@@ -45,11 +54,11 @@ export function buildEpicLinksQuery(cloudId: string, epics: { id: string }[]): s
 export function parseEpicLinks(data: Record<string, HierarchyField | null | undefined>, epics: { key: string }[]) {
   return epics.map((e, i) => ({
     epicKey: e.key,
-    links: (Object.keys(RELATIONS) as LinkRelation[]).flatMap((rel) =>
-      (data[`${rel}_${i}`]?.edges ?? [])
+    links: FAMILIES.flatMap((f) =>
+      (data[`${f}_${i}`]?.edges ?? [])
         .map((edge) => issueIdFromAri(edge?.node?.id ?? ''))
         .filter((id): id is string => !!id)
-        .map((issueId) => ({ issueId, relation: rel })),
+        .map((issueId) => ({ issueId, relation: (f === 'blocked_by' ? 'blocked_by' : 'linked') as LinkRelation })),
     ),
   }));
 }
@@ -83,19 +92,27 @@ export async function fetchRaceContext(projectKey: string, cloudId: string | und
       console.warn(`Teamwork Graph ${projectKey}: partial errors: ${body.errors.length}; ${[...kinds].map(([k, n]) => `${n}× ${k}`).join(' | ')}`);
     }
     const perEpic = parseEpicLinks(body.data, withIds);
-    const refs = new Map((await fetchIssueRefs(perEpic.flatMap((p) => p.links.map((l) => l.issueId)))).map((r) => [r.id, r]));
+    const [refList, blockedBy] = await Promise.all([
+      fetchIssueRefs(perEpic.flatMap((p) => p.links.map((l) => l.issueId))),
+      fetchBlockedByKeys(withIds.map((e) => e.key)),
+    ]);
+    const refs = new Map(refList.map((r) => [r.id, r]));
     const out: EpicContext[] = [];
     for (const p of perEpic) {
       const linked = p.links.flatMap((l) => {
         const r = refs.get(l.issueId);
-        return r ? [{ key: r.key, projectKey: r.projectKey, open: r.open, relation: l.relation }] : [];
+        // The epic's own stories come back from the unfiltered field: they are the race, not context.
+        if (!r || r.key === p.epicKey || r.parentKey === p.epicKey) return [];
+        const relation: LinkRelation = l.relation === 'blocked_by' || blockedBy.get(p.epicKey)?.has(r.key) ? 'blocked_by' : 'linked';
+        return [{ key: r.key, projectKey: r.projectKey, open: r.open, relation }];
       });
       const c = summarizeEpicContext(projectKey, p.epicKey, linked);
       if (c) out.push(c);
     }
     // Counts only, so it is safe in forge logs.
-    const raw = perEpic.map((p) => `${p.epicKey}:${p.links.map((l) => l.relation).join('+') || '-'}`).join(' ');
-    console.log(`Teamwork Graph ${projectKey}: epics=${withIds.length} withLinks=${out.length} links=${out.reduce((n, c) => n + c.links.length, 0)} graph=[${raw}] resolved=${refs.size}`);
+    const answered = FAMILIES.map((f) => `${f} ${withIds.filter((_, i) => body.data![`${f}_${i}`]).length}/${withIds.length}`).join(', ');
+    const raw = perEpic.map((p) => `${p.epicKey}:${p.links.length}`).join(' ');
+    console.log(`Teamwork Graph ${projectKey}: epics=${withIds.length} withLinks=${out.length} links=${out.reduce((n, c) => n + c.links.length, 0)} answered=[${answered}] graphIds=[${raw}] resolved=${refs.size}`);
     return { available: true, epics: out };
   } catch (err) {
     console.warn(`Teamwork Graph ${projectKey}: unavailable`, err);

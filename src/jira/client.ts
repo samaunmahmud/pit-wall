@@ -154,21 +154,42 @@ export async function fetchFirstCreated(projectKey: string, as: Requester = 'use
 }
 
 /** Key, project and open/done for issues by id (as the user, so only what they may see). For Teamwork Graph results. */
-export async function fetchIssueRefs(ids: string[]): Promise<{ id: string; key: string; projectKey: string; open: boolean }[]> {
+export async function fetchIssueRefs(ids: string[]): Promise<{ id: string; key: string; projectKey: string; open: boolean; parentKey: string | null }[]> {
   const clean = [...new Set(ids.filter((i) => /^\d+$/.test(i)))].slice(0, 100);
   if (clean.length === 0) return [];
   const raw = await searchJql<RawIssue & { fields?: { project?: { key?: string } } }>(
     `id in (${clean.join(',')})`,
     'user',
     false,
-    ['project', 'status'],
+    ['project', 'status', 'parent'],
   );
   return raw.map((r) => ({
     id: String(r.id),
     key: r.key,
     projectKey: r.fields?.project?.key ?? r.key.split('-')[0]!,
     open: r.fields?.status?.statusCategory?.key !== 'done',
+    parentKey: r.fields?.parent?.key ?? null,
   }));
+}
+
+interface RawLinks {
+  key: string;
+  fields?: { issuelinks?: { type?: { inward?: string }; inwardIssue?: { key?: string } }[] };
+}
+
+/** Per epic, the keys of the issues Jira's own links say it "is blocked by". Names how a Teamwork Graph link relates. */
+export async function fetchBlockedByKeys(epicKeys: string[]): Promise<Map<string, Set<string>>> {
+  const keys = epicKeys.filter((k) => /^[A-Z][A-Z0-9_]*-\d+$/.test(k)).slice(0, 100);
+  const out = new Map<string, Set<string>>();
+  if (keys.length === 0) return out;
+  const raw = await searchJql<RawLinks>(`key in (${keys.join(',')})`, 'user', false, ['issuelinks']);
+  for (const r of raw) {
+    const blockers = (r.fields?.issuelinks ?? [])
+      .filter((l) => l.inwardIssue?.key && /blocked by/i.test(l.type?.inward ?? ''))
+      .map((l) => l.inwardIssue!.key!);
+    out.set(r.key, new Set(blockers));
+  }
+  return out;
 }
 
 /**
