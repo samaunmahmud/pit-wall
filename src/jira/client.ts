@@ -153,6 +153,24 @@ export async function fetchFirstCreated(projectKey: string, as: Requester = 'use
   return typeof created === 'string' ? created : null;
 }
 
+/** Key, project and open/done for issues by id (as the user, so only what they may see). For Teamwork Graph results. */
+export async function fetchIssueRefs(ids: string[]): Promise<{ id: string; key: string; projectKey: string; open: boolean }[]> {
+  const clean = [...new Set(ids.filter((i) => /^\d+$/.test(i)))].slice(0, 100);
+  if (clean.length === 0) return [];
+  const raw = await searchJql<RawIssue & { fields?: { project?: { key?: string } } }>(
+    `id in (${clean.join(',')})`,
+    'user',
+    false,
+    ['project', 'status'],
+  );
+  return raw.map((r) => ({
+    id: String(r.id),
+    key: r.key,
+    projectKey: r.fields?.project?.key ?? r.key.split('-')[0]!,
+    open: r.fields?.status?.statusCategory?.key !== 'done',
+  }));
+}
+
 /**
  * The project's active sprint, or null when it has none (sprints switched off,
  * no board, nothing started). Uses only issue search and the field list, so it

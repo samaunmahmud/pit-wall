@@ -25,6 +25,8 @@ export interface WorkItem {
 export interface Epic {
   key: string;
   summary: string;
+  /** Jira's numeric issue id, for Teamwork Graph ARIs. Optional: mock and demo epics have none. */
+  id?: string;
 }
 
 /** One "car" on track = one epic, with its live telemetry. */

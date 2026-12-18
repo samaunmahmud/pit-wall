@@ -8,6 +8,7 @@ import type { Epic, StatusCategory, WorkItem } from '../domain/types';
  */
 
 export interface RawIssue {
+  id?: string;
   key: string;
   fields?: {
     summary?: string | null;
@@ -112,7 +113,7 @@ function doneTransitionDate(raw: RawIssue): string | null {
 }
 
 export function toEpic(raw: RawIssue): Epic {
-  return { key: raw.key, summary: raw.fields?.summary?.trim() || raw.key };
+  return { key: raw.key, summary: raw.fields?.summary?.trim() || raw.key, ...(raw.id ? { id: String(raw.id) } : {}) };
 }
 
 /**

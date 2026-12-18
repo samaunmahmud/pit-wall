@@ -2,9 +2,11 @@ import Resolver from '@forge/resolver';
 import { ensureRaceConfig, hasErrors, mergeRaceConfig, resolveRaceStart, validateRaceConfig } from '../domain/config';
 import type { Failure, Result } from '../domain/failure';
 import type { RaceConfig } from '../domain/types';
-import { JiraRequestError, fetchFirstCreated } from '../jira/client';
+import { JiraRequestError, fetchEpics, fetchFirstCreated } from '../jira/client';
+import { fetchRaceContext, teamworkGraphEnabled } from '../graph/teamworkGraph';
+import type { RaceContext } from '../domain/context';
 import { writeRaceReport } from '../llm/raceEngineer';
-import { findRaceStrategy, getHistory, getRaceState, runStrategy } from '../raceService';
+import { findRaceStrategy, getHistory, getRaceState, isDemo, runStrategy } from '../raceService';
 import { boxEpic, undoBox } from '../changes';
 import { getStoredRaceConfig, saveRaceConfig, setDemoMode, trackProject } from '../storage/snapshots';
 
@@ -105,6 +107,17 @@ define('saveConfig', async ({ payload, context }) => {
   if (hasErrors(errors)) throw new InvalidInputError(Object.values(errors).join(' '));
   await saveRaceConfig(config);
   return config;
+});
+
+/**
+ * Teamwork Graph context for the release's epics. Behind the PIT_WALL_TWG flag,
+ * as the user (never from a trigger), live projects only; off or failing means
+ * `available: false` and the wall simply shows no context.
+ */
+define('getContext', async ({ payload, context }): Promise<RaceContext> => {
+  const projectKey = projectKeyFrom(context, payload);
+  if (!teamworkGraphEnabled() || (await isDemo(projectKey))) return { available: false, epics: [] };
+  return fetchRaceContext(projectKey, context?.cloudId, await fetchEpics(projectKey));
 });
 
 define('raceReport', async ({ payload, context }) => {
