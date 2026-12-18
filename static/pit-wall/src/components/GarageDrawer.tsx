@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildGarage } from '@domain/garage';
 import type { CarTelemetry, CutGain, RadioCall } from '@domain/types';
 import type { CarTrend } from '@domain/trends';
@@ -8,6 +8,7 @@ import { CarAvatar } from './RaceCar';
 import { TelemetryTrace } from './TimingTower';
 import { useDialog } from './useDialog';
 import { Term } from './Term';
+import { plural } from '@domain/format';
 
 const TONE = { green: 'ok', amber: 'warn', red: 'alert' } as const;
 const STATE_WORD = { green: 'On track', amber: 'Watch', red: 'Box' } as const;
@@ -168,12 +169,22 @@ type BoxStep =
  */
 function BoxEpic({ epicKey, primary, onBoxed }: { epicKey: string; primary: boolean; onBoxed: (o: BoxOutcome) => void }) {
   const [s, set] = useState<BoxStep>({ step: 'idle' });
+  // Cancel unmounts the confirm buttons: put focus back on "Box this epic", not on the page.
+  const boxButton = useRef<HTMLButtonElement>(null);
+  const [refocus, setRefocus] = useState(false);
+  useEffect(() => {
+    if (refocus && s.step === 'idle') {
+      boxButton.current?.focus();
+      setRefocus(false);
+    }
+  }, [refocus, s.step]);
   const fail = (e: unknown) => {
     const err = asPitWallError(e);
     set({ step: 'message', text: err.code === 'invalid_input' ? err.message : FAILURE_COPY[err.code].hint });
   };
 
   const preview = () => {
+    if (s.step === 'loading') return;
     set({ step: 'loading' });
     boxEpic(epicKey)
       .then((o) => {
@@ -199,20 +210,20 @@ function BoxEpic({ epicKey, primary, onBoxed }: { epicKey: string; primary: bool
     return (
       <div className="box-confirm" role="group" aria-labelledby="box-confirm-title">
         <span id="box-confirm-title" className="micro">Confirm the box</span>
-        <p className="box-summary">{p.summary}</p>
+        <p id="box-confirm-summary" className="box-summary">{p.summary}</p>
         {p.demo && <p className="form-hint">Demo race: you'll see the result, but nothing changes in Jira.</p>}
         <div className="garage-buttons">
-          <button type="button" className="primary-btn alert-btn" onClick={() => confirm(p)} disabled={s.step === 'working'} autoFocus>
-            {s.step === 'working' ? 'Boxing…' : `Box ${p.items ?? ''} ${p.items === 1 ? 'item' : 'items'}`.replace('  ', ' ')}
+          <button type="button" className="primary-btn alert-btn" onClick={() => confirm(p)} disabled={s.step === 'working'} aria-describedby="box-confirm-summary" autoFocus>
+            {s.step === 'working' ? 'Boxing…' : p.items === undefined ? 'Box its open items' : `Box ${plural(p.items, 'item')}`}
           </button>
-          <button type="button" className="ghost-btn" onClick={() => set({ step: 'idle' })} disabled={s.step === 'working'}>Cancel</button>
+          <button type="button" className="ghost-btn" onClick={() => { set({ step: 'idle' }); setRefocus(true); }} disabled={s.step === 'working'}>Cancel</button>
         </div>
       </div>
     );
   }
   return (
     <div className="box-row">
-      <button type="button" className={primary ? 'primary-btn alert-btn' : 'ghost-btn'} onClick={preview} disabled={s.step === 'loading'}>
+      <button ref={boxButton} type="button" className={primary ? 'primary-btn alert-btn' : 'ghost-btn'} onClick={preview} aria-disabled={s.step === 'loading'}>
         {s.step === 'loading' ? 'Checking the sprint…' : 'Box this epic → next sprint'}
       </button>
       {s.step === 'message' && <p className="form-hint tone-warn" role="alert">{s.text}</p>}

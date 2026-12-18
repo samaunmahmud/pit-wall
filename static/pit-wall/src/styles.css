@@ -110,6 +110,7 @@ b, strong { font-weight: 700; }
 }
 .primary-btn:hover { filter: brightness(1.08); }
 .ghost-btn:disabled, .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ghost-btn[aria-disabled="true"], .primary-btn[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
 .ghost-btn:focus-visible, .primary-btn:focus-visible, .link-btn:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
