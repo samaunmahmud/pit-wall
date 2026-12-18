@@ -15,7 +15,7 @@ Nowhere outside Atlassian. Pit Wall runs entirely on Atlassian's Forge platform 
 
 ## What it reads
 
-While you use the app, Pit Wall reads the Jira project you open: its epics and work items (status, dates, labels, parent epic, change history) and its boards and sprints. It also asks Atlassian's Teamwork Graph which work items each epic is blocked by or linked to, and reads their key, project and status. It reads all of this with your permissions, to calculate the race view. Assignee IDs are only used to count how much work is in progress across the team. They are never stored, displayed or ranked.
+While you use the app, Pit Wall reads the Jira project you open: its epics and work items (status, dates, labels, parent epic, change history) and its boards and sprints. It also asks Atlassian's Teamwork Graph which work items each epic is blocked by or linked to, and reads their key, project, status and parent epic. It reads all of this with your permissions, to calculate the race view. Assignee IDs are only used to count how much work is in progress across the team. They are never stored, displayed or ranked.
 
 ## What it stores
 
