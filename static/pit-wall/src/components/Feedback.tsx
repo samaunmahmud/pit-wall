@@ -1,4 +1,4 @@
-import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 
 /**
  * A broken panel shows a calm inline message and a retry, never a white screen.
@@ -35,20 +35,42 @@ export interface ToastMessage {
   action?: { label: string; run: () => void };
 }
 
-/** One message at a time, bottom right, read out politely. Clears itself after a few seconds. */
+/**
+ * One message at a time, bottom right, read out politely. Clears itself after a few
+ * seconds, except while the pointer or keyboard focus is on it. A toast with an action
+ * (Undo) takes focus so keyboard users can reach it, and gives it back to the selected
+ * epic in the tower when it closes.
+ */
 export function Toast({ toast, onDone }: { toast: ToastMessage | null; onDone: () => void }) {
+  const [held, setHeld] = useState(false);
+  const action = useRef<HTMLButtonElement>(null);
+  const hadFocus = useRef(false);
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || held) return;
     const t = setTimeout(onDone, toast.action ? 9000 : 5000);
     return () => clearTimeout(t);
-  }, [toast, onDone]);
+  }, [toast, onDone, held]);
+  useEffect(() => {
+    setHeld(false);
+    if (toast?.action && document.activeElement === document.body) {
+      action.current?.focus();
+      hadFocus.current = true;
+    }
+    if (!toast && hadFocus.current) {
+      hadFocus.current = false;
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>('.tower-row.is-selected')?.focus();
+    }
+  }, [toast]);
+  const hold = () => setHeld(true);
+  const release = () => setHeld(false);
   return (
     <div className="toast-zone" aria-live="polite" role="status">
       {toast && (
-        <div key={toast.id} className={`toast tone-border-${toast.tone}`}>
+        <div key={toast.id} className={`toast tone-border-${toast.tone}`} onMouseEnter={hold} onMouseLeave={release} onFocus={hold} onBlur={release}>
           <span className="toast-text">{toast.text}</span>
           {toast.action && (
             <button
+              ref={action}
               type="button"
               className="ghost-btn small"
               onClick={() => {
