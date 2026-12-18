@@ -6,7 +6,8 @@ Numbers in [brackets] drift with the daily seed tick: read them off the screen o
 ## Before recording: checklist
 
 - [ ] Production build installed on PIT (the page title has no "(DEVELOPMENT)")
-- [ ] Race setup on PIT: target **28 Jan 2027** (set it in Race setup so it is stored, not the automatic default. 18 Dec, engine on live PIT data: 43% on time, likely finish 2 Feb, +5 days; 29 Jan would give 58%. Re-check Saturday morning, aim for 50–65%, move the target a few days if not)
+- [ ] Race setup on PIT: target **29 Jan 2027**, saved in Race setup so it is stored and the hero shows no "auto" line (18 Dec, engine on live PIT data: 58% on time, P85 2 Feb, +4 days). Record screenshots and video on Saturday, after Friday's seed run: the seed job runs on weekdays only, so the numbers hold over the weekend
+- [ ] Confirm hero = 29 Jan / ~58% before recording
 - [ ] Note the epic the optimiser picks on PIT (the hero said box PIT-49 and PIT-28 on 17 Dec) and its result
 - [ ] A future sprint exists on the PIT board (for Box + Undo)
 - [ ] Tour already seen in this browser (or record it on purpose in shot 3)
@@ -23,7 +24,7 @@ Numbers in [brackets] drift with the daily seed tick: read them off the screen o
 > "Leads find out about a slip when it's already happened. A single 'expected' date hides the risk. Pit Wall answers three questions in ten seconds: will we make it, what's in the way, and what should we change."
 
 **3. The hero (0:40–1:15)**: point at the percentage, drag across the finish window.
-> "This number is our chance of making the 28th of January: [61] percent. It isn't a guess. Pit Wall replays the team's real weekly throughput ten thousand times, with scope growth, and counts how many races finish in time. Drag across the window and you get the odds for any week. P85, the date I'd actually commit to, is [date]."
+> "This number is our chance of making the 29th of January: [58] percent. It isn't a guess. Pit Wall replays the team's real weekly throughput ten thousand times, with scope growth, and counts how many races finish in time. Drag across the window and you get the odds for any week. P85, the date I'd actually commit to, is [the 2nd of February]."
 
 **4. Telemetry (1:15–1:55)**: tower, then the circuit with the ghost car, hover a gauge tooltip.
 > "Every epic is a car. The timing tower ranks them by progress. Pace compares progress to the plan line, which is the ghost car on the circuit. Tyre wear is friction: blockers and how long they've waited, reopened work, scope added after the start. Engine temp is work-in-progress pressure, and it's team-level only. Pit Wall never ranks people."
